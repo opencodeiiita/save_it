@@ -9,6 +9,6 @@ Add your entry at the bottom of the table using the format below. Do not modify 
 ## Contributor List
 
 | Name | GitHub Username | Feature Suggestion |
-|---|---|---|
+| Abhishek Kumar | [@Abhishek-cyber-bot](https://github.com/Abishek-cyber-bot) | Smart Checkout calculator |
 | Ronak Goyal (Mentor) | [@ronakgoyal1](https://github.com/ronakgoyal1) | Smart expense tracking |
 
