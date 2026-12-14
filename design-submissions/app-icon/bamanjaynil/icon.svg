@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F4C81" />
+      <stop offset="55%" stop-color="#1D6FE8" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <linearGradient id="vaultGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E0F2FE" />
+    </linearGradient>
+    <linearGradient id="coinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle app icon background -->
+  <rect x="32" y="32" width="960" height="960" rx="220" ry="220" fill="url(#bgGrad)" />
+
+  <!-- Subtle inner highlight ring -->
+  <rect x="64" y="64" width="896" height="896" rx="192" ry="192" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="8" />
+
+  <!-- Minimal geometric shield/vault pocket -->
+  <path d="M 272 340
+           C 272 288, 314 246, 366 246
+           L 658 246
+           C 710 246, 752 288, 752 340
+           L 752 588
+           C 752 694, 636 774, 512 814
+           C 388 774, 272 694, 272 588
+           Z"
+        fill="url(#vaultGrad)" />
+
+  <!-- Clean savings slot / upward growth chevron -->
+  <rect x="412" y="322" width="200" height="28" rx="14" fill="#0F4C81" opacity="0.85" />
+
+  <!-- Geometric coin / rising bar emblem inside vault -->
+  <circle cx="512" cy="536" r="132" fill="url(#coinGrad)" />
+  <circle cx="512" cy="536" r="96" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="10" />
+
+  <!-- Crisp upward arrow / checkmark symbolizing smart saving -->
+  <path d="M 464 542 L 498 576 L 564 498"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-width="26"
+        stroke-linecap="round"
+        stroke-linejoin="round" />
+</svg>
