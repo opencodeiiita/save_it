@@ -37,4 +37,4 @@ Add your entry at the bottom of the table using the format below. Do not modify 
 | Pravin (Contributor) | [@PRAVIN-952006](https://github.com/PRAVIN-952006) | Automatic CSV/PDF bank statement importer with customizable category rules |
 | Utkarsh Kumar | [@UtkarshCodecom](https://github.com/UtkarshCodecom) | A personal "savings bank": when I overspend I take a loan from my own savings and repay it, so it feels like a real loan and my savings keep growing. |
 | Anshul Bhargava (Contributor) | [@anshulbhargaav2608-maker](https://github.com/anshulbhargava2608-maker) | I'd like to see receipt scanning with on-device OCR: point the camera at a bill, and save_it fills in the amount, merchant, date, and a suggested category automatically. |
-| Anushka Ghosh | [@YOUR_GITHUB_USERNAME](https://github.com/YOUR_GITHUB_USERNAME) | Biometric authentication to secure personal financial data |
+| Anushka Ghosh | [@Code-0ne](https://github.com/Code-0ne) | Biometric authentication to secure personal financial data |
