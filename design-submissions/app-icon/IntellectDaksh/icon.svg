@@ -1,0 +1,29 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <linearGradient id="foldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#BAE6FD"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+  <!-- App Icon Squircle Background -->
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="url(#bgGrad)"/>
+  <rect x="32" y="32" width="960" height="960" rx="196" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="4"/>
+  <!-- Geometric Folded-S Ledger / Vault Mark -->
+  <g id="save-it-mark">
+    <!-- Top Savings Bar -->
+    <rect x="332" y="216" width="440" height="140" rx="70" fill="#FFFFFF"/>
+    <!-- Left Coin Node -->
+    <circle cx="322" cy="286" r="70" fill="#38BDF8"/>
+    <!-- Center Folded Ledger Bar -->
+    <rect x="252" y="442" width="520" height="140" rx="70" fill="url(#foldGrad)"/>
+    <!-- Bottom Vault Base Bar -->
+    <rect x="252" y="668" width="440" height="140" rx="70" fill="#FFFFFF"/>
+    <!-- Right Growth Node -->
+    <circle cx="702" cy="738" r="70" fill="#7DD3FC"/>
+  </g>
+</svg>
