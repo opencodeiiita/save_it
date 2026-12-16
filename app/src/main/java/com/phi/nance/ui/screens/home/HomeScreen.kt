@@ -87,7 +87,10 @@ import com.phi.nance.R
 import com.phi.nance.domain.model.Account
 import com.phi.nance.ui.components.EmptyTransactionsState
 import com.phi.nance.ui.components.QuickEntryBar
-import com.phi.nance.ui.components.SummaryCard
+import com.phi.nance.ui.components.SafeToSpendCard
+import com.phi.nance.ui.components.WeeklySpendingChart
+import com.phi.nance.ui.components.InsightChipsRow
+import com.phi.nance.ui.components.IncomeExpenseBalanceRow
 import com.phi.nance.ui.components.TransactionItem
 import com.phi.nance.ui.theme.CategoryColors
 import com.phi.nance.ui.theme.PhiBlue
@@ -239,8 +242,17 @@ fun HomeScreen(
                         globalMonthlyExpenses = uiState.globalMonthlyExpenses,
                         globalYearlyExpenses  = uiState.globalYearlyExpenses,
                         totalOwedToMe         = uiState.totalOwedToMe,
-                        totalIOwe             = uiState.totalIOwe
+                        totalIOwe             = uiState.totalIOwe,
+                        weeklyExpenses        = uiState.weeklyExpenses,
+                        balance               = uiState.balance
                     )
+                }
+
+                // Data-driven insight chips
+                if (!uiState.isLoading) {
+                    item {
+                        InsightChipsRow(insights = uiState.insights)
+                    }
                 }
 
                 // Transactions grouped by date
@@ -426,7 +438,9 @@ private fun AccountCarousel(
     globalMonthlyExpenses: Double,
     globalYearlyExpenses: Double,
     totalOwedToMe: Double,
-    totalIOwe: Double
+    totalIOwe: Double,
+    weeklyExpenses: List<Double>,
+    balance: Double
 ) {
     // null = "All" page; each account = its own page
     val pages: List<Account?> = remember(accounts) { listOf<Account?>(null) + accounts }
@@ -495,31 +509,39 @@ private fun AccountCarousel(
             val cardScale  = 1f - pageOffset * 0.06f
             val cardAlpha  = 1f - pageOffset * 0.45f
 
-            SummaryCard(
-                dailyExpenses         = dailyExpenses,
-                dailyIncome           = dailyIncome,
-                monthlyExpenses       = monthlyExpenses,
-                monthlyIncome         = monthlyIncome,
-                yearlyExpenses        = yearlyExpenses,
-                yearlyIncome          = yearlyIncome,
-                currency              = currency,
-                dailyCap              = dailyCap,
-                monthlyCap            = monthlyCap,
-                yearlyCap             = yearlyCap,
-                globalDailyExpenses   = globalDailyExpenses,
-                globalMonthlyExpenses = globalMonthlyExpenses,
-                globalYearlyExpenses  = globalYearlyExpenses,
-                totalOwedToMe         = totalOwedToMe,
-                totalIOwe             = totalIOwe,
-                brush                 = brush,
-                modifier        = Modifier
+            Column(
+                modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
                         scaleX = cardScale
                         scaleY = cardScale
                         alpha  = cardAlpha
                     }
-            )
+            ) {
+                SafeToSpendCard(
+                    dailyExpenses         = dailyExpenses,
+                    dailyCap              = dailyCap,
+                    currency              = currency,
+                    monthlyExpenses       = monthlyExpenses,
+                    monthlyCap            = monthlyCap,
+                    globalDailyExpenses   = globalDailyExpenses,
+                    globalMonthlyExpenses = globalMonthlyExpenses,
+                    balance               = balance
+                )
+                Spacer(Modifier.height(12.dp))
+                IncomeExpenseBalanceRow(
+                    dailyIncome     = dailyIncome,
+                    dailyExpenses   = dailyExpenses,
+                    monthlyIncome   = monthlyIncome,
+                    monthlyExpenses = monthlyExpenses,
+                    currency        = currency
+                )
+                Spacer(Modifier.height(12.dp))
+                WeeklySpendingChart(
+                    weeklyExpenses = weeklyExpenses,
+                    currency       = currency
+                )
+            }
         }
 
         // Animated pill-dot indicator
