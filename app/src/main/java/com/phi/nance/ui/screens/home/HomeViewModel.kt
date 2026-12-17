@@ -28,6 +28,11 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+data class DashboardInsight(
+    val label: String,
+    val value: String
+)
+
 data class HomeUiState(
     val transactionsByDate: List<Pair<String, List<Transaction>>> = emptyList(),
     val accounts: List<Account> = emptyList(),
@@ -43,6 +48,9 @@ data class HomeUiState(
     val yearlyIncome: Double     = 0.0,
     val totalOwedToMe: Double    = 0.0,
     val totalIOwe: Double        = 0.0,
+    val weeklyExpenses: List<Double> = List(7) { 0.0 },
+    val insights: List<DashboardInsight> = emptyList(),
+    val balance: Double = 0.0,
     val preferences: UserPreferences = UserPreferences(),
     val quickEntryText: String      = "",
     val quickEntryError: String?    = null,
@@ -147,6 +155,51 @@ class HomeViewModel(
         val monthlyIncome = income.filter { it.timestamp >= monthStart }.sumOf { it.amount }
         val dailyIncome   = income.filter { it.timestamp >= dayStart   }.sumOf { it.amount }
 
+        // ── Weekly expense series (oldest to today) for the dashboard chart ──
+        val weeklyExpenses = List(7) { offset ->
+            val dayStart = Calendar.getInstance().apply {
+                timeInMillis = now
+                add(Calendar.DAY_OF_YEAR, offset - 6)
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0);      set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val dayEnd = Calendar.getInstance().apply {
+                timeInMillis = dayStart
+                add(Calendar.DAY_OF_YEAR, 1)
+            }.timeInMillis
+            filtered.filter {
+                it.type == TransactionType.EXPENSE && it.timestamp >= dayStart && it.timestamp < dayEnd
+            }.sumOf { it.amount }
+        }
+
+        // ── Live balance: initial balances + all-time income minus expenses ──
+        val baseBalance = if (selectedAccountId == 0L) accounts.sumOf { it.initialBalance }
+                          else accounts.firstOrNull { it.id == selectedAccountId }?.initialBalance ?: 0.0
+        val balance = baseBalance + income.sumOf { it.amount } - expenses.sumOf { it.amount }
+
+        // ── Data-driven insights for the dashboard ──────────────────────────
+        val monthlyByCategory: Map<String, Double> = expenses
+            .filter { it.timestamp >= monthStart }
+            .groupBy { it.category }
+            .mapValues { entry -> entry.value.sumOf { it.amount } }
+
+        val insights: List<DashboardInsight> = buildList {
+            if (monthlyExpenses > 0.0) {
+                val top = monthlyByCategory.maxByOrNull { it.value }
+                if (top != null) {
+                    val label: String = top.key.replaceFirstChar { it.uppercase() }
+                    add(DashboardInsight("Top category", label + " \u00B7 " + formatAmt(top.value)))
+                }
+            }
+            val weekTotal = weeklyExpenses.sum()
+            if (weekTotal > 0.0) add(DashboardInsight("Daily avg (7d)", formatAmt(weekTotal / 7)))
+
+            val monthDays = Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
+            if (monthlyExpenses > 0.0 && monthDays > 0) {
+                add(DashboardInsight("Daily avg (month)", formatAmt(monthlyExpenses / monthDays)))
+            }
+        }
+
         val active   = friends.filter { !it.settled }
         val owedToMe = active.filter { it.amountOwed > 0 }.sumOf {  it.amountOwed }
         val iOwe     = active.filter { it.amountOwed < 0 }.sumOf { -it.amountOwed }
@@ -168,6 +221,9 @@ class HomeViewModel(
             globalYearlyExpenses  = globalYearlyExpenses,
             totalOwedToMe      = owedToMe,
             totalIOwe          = iOwe,
+            weeklyExpenses     = weeklyExpenses,
+            insights           = insights,
+            balance            = balance,
             preferences        = prefs,
             quickEntryText      = quickText,
             quickEntryError     = quickError,
@@ -279,6 +335,9 @@ class HomeViewModel(
             return "Daily cap: ${fmt(daily)} / ${fmt(prefs.dailyCap)}"
         return null
     }
+
+    private fun formatAmt(v: Double) =
+        if (v % 1.0 == 0.0) v.toLong().toString() else "%.2f".format(v)
 
     private fun fmt(v: Double) =
         if (v % 1.0 == 0.0) v.toLong().toString() else "%.2f".format(v)
