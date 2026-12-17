@@ -8,7 +8,7 @@ data class Transaction(
     val note: String = "",
     val timestamp: Long = System.currentTimeMillis(),
     val type: TransactionType = TransactionType.EXPENSE,
-    val recurrence: Recurrence = Recurrence.NONE,
+    val recurrence: Recurrence = Recurrence.MONTHLY,
     val accountId: Long = 0
 )
 

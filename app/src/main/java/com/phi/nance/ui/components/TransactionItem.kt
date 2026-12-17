@@ -27,8 +27,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.phi.nance.domain.model.Category
+import com.phi.nance.domain.model.ExpenseCategory
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.TransactionType
+import com.phi.nance.ui.components.ExpenseCategoryBadge
 import com.phi.nance.ui.theme.CardBlack
 import com.phi.nance.ui.theme.IncomeGreenDark
 import com.phi.nance.ui.theme.PhiBlue
@@ -43,7 +45,8 @@ fun TransactionItem(
     transaction: Transaction,
     currency: String,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit = {},
+    expenseCategory: ExpenseCategory? = null
 ) {
     val category     = Category.fromSlug(transaction.category)
     val isExpense    = transaction.type == TransactionType.EXPENSE
@@ -74,12 +77,24 @@ fun TransactionItem(
             modifier            = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text(
-                text       = transaction.title,
-                style      = MaterialTheme.typography.bodyLarge,
-                maxLines   = 1,
-                overflow   = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text       = transaction.title,
+                    style      = MaterialTheme.typography.bodyLarge,
+                    maxLines   = 1,
+                    overflow   = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                // Expense category badge
+                expenseCategory?.let { cat ->
+                    if (cat.classification != com.phi.nance.domain.model.Classification.NEUTRAL) {
+                        ExpenseCategoryBadge(category = cat)
+                    }
+                }
+            }
             Spacer(Modifier.height(2.dp))
             Text(
                 text  = "${category.label} · $timeStr",

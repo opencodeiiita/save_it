@@ -141,7 +141,7 @@ fun AddTransactionScreen(
                     FilterChip(
                         selected = uiState.recurrence == r,
                         onClick  = { viewModel.onRecurrenceChange(r) },
-                        label    = { Text(r.label) }
+                        label    = { Text(r.displayName) }
                     )
                 }
             }

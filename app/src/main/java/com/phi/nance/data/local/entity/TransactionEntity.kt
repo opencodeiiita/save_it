@@ -15,7 +15,7 @@ data class TransactionEntity(
     val note: String,
     val timestamp: Long,
     val type: String,
-    val recurrence: String = "NONE",
+    val recurrence: String = "MONTHLY",
     val accountId: Long = 0
 ) {
     fun toDomain() = Transaction(
@@ -26,7 +26,7 @@ data class TransactionEntity(
         note       = note,
         timestamp  = timestamp,
         type       = TransactionType.valueOf(type),
-        recurrence = runCatching { Recurrence.valueOf(recurrence) }.getOrDefault(Recurrence.NONE),
+        recurrence = runCatching { Recurrence.valueOf(recurrence) }.getOrDefault(Recurrence.MONTHLY),
         accountId  = accountId
     )
 

@@ -66,6 +66,8 @@ import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.ui.screens.add.AddTransactionScreen
 import com.phi.nance.ui.screens.analytics.AnalyticsScreen
 import com.phi.nance.ui.screens.boarding.BoardingScreen
+import com.phi.nance.ui.screens.bills.BillsScreen
+import com.phi.nance.ui.screens.calendar.CalendarScreen
 import com.phi.nance.ui.screens.friends.FriendsScreen
 import com.phi.nance.ui.screens.home.HomeScreen
 import com.phi.nance.ui.screens.settings.SettingsScreen
@@ -174,6 +176,8 @@ fun NavGraph() {
                 }
                 composable<Screen.Transactions>   { TransactionsScreen() }
                 composable<Screen.Analytics>      { AnalyticsScreen() }
+                composable<Screen.Calendar>       { CalendarScreen(onNavigateBack = { navController.popBackStack() }) }
+                composable<Screen.Bills>          { BillsScreen(onNavigateBack = { navController.popBackStack() }) }
                 composable<Screen.Friends>        { FriendsScreen(onRegisterFabAction = {}) }
                 composable<Screen.Settings>(
                     enterTransition = {

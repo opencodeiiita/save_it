@@ -92,6 +92,10 @@ import com.phi.nance.ui.components.WeeklySpendingChart
 import com.phi.nance.ui.components.InsightChipsRow
 import com.phi.nance.ui.components.IncomeExpenseBalanceRow
 import com.phi.nance.ui.components.TransactionItem
+import com.phi.nance.ui.components.FinancialHealthGauge
+import com.phi.nance.ui.components.SavingsProjectionCard
+import com.phi.nance.ui.components.UpcomingBillsCarousel
+import com.phi.nance.ui.components.ExpenseCategoryBadge
 import com.phi.nance.ui.theme.CategoryColors
 import com.phi.nance.ui.theme.PhiBlue
 import com.phi.nance.ui.theme.PhiBlueAccent
@@ -255,6 +259,42 @@ fun HomeScreen(
                     }
                 }
 
+                // Financial Health Gauge
+                uiState.financialHealth?.let { health ->
+                    item {
+                        FinancialHealthGauge(
+                            health = health,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                    item { Spacer(Modifier.height(12.dp)) }
+                }
+
+                // Savings Projection Card
+                uiState.savingsProjection?.let { projection ->
+                    item {
+                        SavingsProjectionCard(
+                            projection = projection,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                    item { Spacer(Modifier.height(12.dp)) }
+                }
+
+                // Upcoming Bills Carousel
+                if (uiState.upcomingBills.isNotEmpty()) {
+                    item {
+                        UpcomingBillsCarousel(
+                            bills = uiState.upcomingBills,
+                            onBillClick = { bill -> 
+                                // Navigate to bills screen - could add navigation later
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                    item { Spacer(Modifier.height(12.dp)) }
+                }
+
                 // Transactions grouped by date
                 if (!uiState.isLoading && uiState.transactionsByDate.isEmpty()) {
                     item {
@@ -318,7 +358,8 @@ fun HomeScreen(
                                     transaction = tx,
                                     currency    = uiState.preferences.currency,
                                     modifier    = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                                    onClick     = { txToEdit = tx }
+                                    onClick     = { txToEdit = tx },
+                                    expenseCategory = uiState.categorizedTransactions.firstOrNull { it.first.id == tx.id }?.second
                                 )
                             }
                         }
@@ -692,7 +733,7 @@ private fun AddTransactionSheet(
     var note         by remember { mutableStateOf("") }
     var category     by remember { mutableStateOf(Category.OTHER) }
     var type         by remember { mutableStateOf(TransactionType.EXPENSE) }
-    var recurrence   by remember { mutableStateOf(Recurrence.NONE) }
+    var recurrence   by remember { mutableStateOf(Recurrence.MONTHLY) }
     var accountId    by remember { mutableLongStateOf(defaultAccountId) }
     var timestamp    by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -976,7 +1017,7 @@ private fun TransactionDetailSheet(
                     FilterChip(
                         selected = recurrence == r,
                         onClick  = { recurrence = r },
-                        label    = { Text(r.label) }
+                        label    = { Text(r.displayName) }
                     )
                 }
             }

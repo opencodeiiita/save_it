@@ -22,7 +22,7 @@ data class AddTransactionUiState(
     val category: Category = Category.OTHER,
     val note: String = "",
     val type: TransactionType = TransactionType.EXPENSE,
-    val recurrence: Recurrence = Recurrence.NONE,
+    val recurrence: Recurrence = Recurrence.MONTHLY,
     val timestamp: Long = System.currentTimeMillis(),
     val accounts: List<Account> = emptyList(),
     val accountId: Long = 0L,

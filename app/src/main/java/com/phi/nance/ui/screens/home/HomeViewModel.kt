@@ -5,20 +5,30 @@ import androidx.lifecycle.viewModelScope
 import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.data.datastore.UserPreferences
 import com.phi.nance.domain.model.Account
+import com.phi.nance.domain.model.ExpenseCategory
+import com.phi.nance.domain.model.FinancialHealth
+import com.phi.nance.domain.model.RecurringBill
+import com.phi.nance.domain.model.SavingsProjection
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.TransactionType
 import com.phi.nance.domain.usecase.AddAccountUseCase
 import com.phi.nance.domain.usecase.AddTransactionUseCase
+import com.phi.nance.domain.usecase.CalculateFinancialHealthUseCase
+import com.phi.nance.domain.usecase.CalculateSavingsProjectionUseCase
+import com.phi.nance.domain.usecase.CategorizeExpenseUseCase
 import com.phi.nance.domain.usecase.DeleteTransactionUseCase
-import com.phi.nance.domain.usecase.UpdateTransactionUseCase
 import com.phi.nance.domain.usecase.GetAccountsUseCase
+import com.phi.nance.domain.usecase.GetActiveRecurringBillsUseCase
 import com.phi.nance.domain.usecase.GetFriendsUseCase
 import com.phi.nance.domain.usecase.GetTransactionsUseCase
+import com.phi.nance.domain.usecase.GetUpcomingRecurringBillsUseCase
 import com.phi.nance.domain.usecase.ParseQuickEntryUseCase
+import com.phi.nance.domain.usecase.UpdateTransactionUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
@@ -57,7 +67,14 @@ data class HomeUiState(
     val quickEntryAccountId: Long   = 0L,
     val snackbarMessage: String?    = null,
     val capWarning: String?         = null,
-    val isLoading: Boolean          = true
+    val isLoading: Boolean          = true,
+    // New advanced features
+    val financialHealth: FinancialHealth? = null,
+    val savingsProjection: SavingsProjection? = null,
+    val upcomingBills: List<RecurringBill> = emptyList(),
+    val categorizedTransactions: List<Pair<Transaction, ExpenseCategory>> = emptyList(),
+    val nonUsefulSpend: Double = 0.0,
+    val usefulSpend: Double = 0.0
 )
 
 class HomeViewModel(
@@ -69,7 +86,12 @@ class HomeViewModel(
     private val getAccounts: GetAccountsUseCase,
     private val addAccountUseCase: AddAccountUseCase,
     private val deleteTransactionUseCase: DeleteTransactionUseCase,
-    private val updateTransactionUseCase: UpdateTransactionUseCase
+    private val updateTransactionUseCase: UpdateTransactionUseCase,
+    private val calculateFinancialHealth: CalculateFinancialHealthUseCase,
+    private val calculateSavingsProjection: CalculateSavingsProjectionUseCase,
+    private val categorizeExpense: CategorizeExpenseUseCase,
+    private val getUpcomingBills: GetUpcomingRecurringBillsUseCase,
+    private val getActiveBills: GetActiveRecurringBillsUseCase
 ) : ViewModel() {
 
     private val _quickEntryText      = MutableStateFlow("")
@@ -93,26 +115,64 @@ class HomeViewModel(
         }
     }
 
-    val uiState: StateFlow<HomeUiState> = combine(
-        combine(
-            getTransactions(),
-            preferencesDataStore.userPreferences
-        ) { txns, prefs -> txns to prefs },
-        combine(
-            _quickEntryText,
-            _quickEntryError,
-            _snackbarMessage
-        ) { t, e, s -> Triple(t, e, s) },
-        getFriends(),
-        combine(accountsState, _selectedAccountId, _quickEntryAccountId) { accs, selId, qeId ->
-            val resolvedQeId = when {
-                qeId   > 0L -> qeId
-                selId  > 0L -> selId
-                else        -> accs.firstOrNull()?.id ?: 0L
-            }
-            Triple(accs, selId, resolvedQeId)
+    // Flow 1: transactions + preferences
+    private val txnsPrefsFlow = combine(
+        getTransactions(),
+        preferencesDataStore.userPreferences
+    ) { txns: List<Transaction>, prefs: UserPreferences -> txns to prefs }
+
+    // Flow 2: quick entry state
+    private val quickEntryFlow = combine(
+        _quickEntryText,
+        _quickEntryError,
+        _snackbarMessage
+    ) { t: String, e: String?, s: String? -> Triple(t, e, s) }
+
+    // Flow 3: friends
+    private val friendsFlow = getFriends()
+
+    // Flow 4: accounts + selected
+    private val accountsFlow = combine(accountsState, _selectedAccountId, _quickEntryAccountId) { accs: List<Account>, selId: Long, qeId: Long ->
+        val resolvedQeId = when {
+            qeId   > 0L -> qeId
+            selId  > 0L -> selId
+            else        -> accs.firstOrNull()?.id ?: 0L
         }
-    ) { (txns, prefs), (quickText, quickError, snackbar), friends, (accounts, selectedAccountId, quickEntryAccountId) ->
+        Triple(accs, selId, resolvedQeId)
+    }
+
+    // Flow 5: advanced features combined (4 flows -> 1)
+    private val advancedFlow = combine(
+        calculateFinancialHealth(),
+        calculateSavingsProjection(),
+        getUpcomingBills(5),
+        getActiveBills()
+    ) { fh: FinancialHealth?, sp: SavingsProjection?, ub: List<RecurringBill>, ab: List<RecurringBill> ->
+        AdvancedData(fh, sp, ub, ab)
+    }
+
+    data class AdvancedData(
+        val financialHealth: FinancialHealth?,
+        val savingsProjection: SavingsProjection?,
+        val upcomingBills: List<RecurringBill>,
+        val activeBills: List<RecurringBill>
+    )
+
+    // Now combine the 5 flows (txnsPrefs, quickEntry, friends, accounts, advanced)
+    val uiState: StateFlow<HomeUiState> = combine(
+        txnsPrefsFlow,
+        quickEntryFlow,
+        friendsFlow,
+        accountsFlow,
+        advancedFlow
+    ) { txnsPrefs, quickEntry, friends, accounts, advanced ->
+        val (txns, prefs) = txnsPrefs
+        val (quickText, quickError, snackbar) = quickEntry
+        val (accountsList, selectedAccountId, quickEntryAccountId) = accounts
+        val financialHealth = advanced.financialHealth
+        val savingsProjection = advanced.savingsProjection
+        val upcomingBills = advanced.upcomingBills
+        val activeBills = advanced.activeBills
 
         val now = System.currentTimeMillis()
         val cal = Calendar.getInstance()
@@ -155,7 +215,7 @@ class HomeViewModel(
         val monthlyIncome = income.filter { it.timestamp >= monthStart }.sumOf { it.amount }
         val dailyIncome   = income.filter { it.timestamp >= dayStart   }.sumOf { it.amount }
 
-        // ── Weekly expense series (oldest to today) for the dashboard chart ──
+        // Weekly expense series (oldest to today) for the dashboard chart
         val weeklyExpenses = List(7) { offset ->
             val dayStart = Calendar.getInstance().apply {
                 timeInMillis = now
@@ -172,12 +232,12 @@ class HomeViewModel(
             }.sumOf { it.amount }
         }
 
-        // ── Live balance: initial balances + all-time income minus expenses ──
-        val baseBalance = if (selectedAccountId == 0L) accounts.sumOf { it.initialBalance }
-                          else accounts.firstOrNull { it.id == selectedAccountId }?.initialBalance ?: 0.0
+        // Live balance: initial balances + all-time income minus expenses
+        val baseBalance = if (selectedAccountId == 0L) accountsList.sumOf { it.initialBalance }
+                          else accountsList.firstOrNull { it.id == selectedAccountId }?.initialBalance ?: 0.0
         val balance = baseBalance + income.sumOf { it.amount } - expenses.sumOf { it.amount }
 
-        // ── Data-driven insights for the dashboard ──────────────────────────
+        // Data-driven insights for the dashboard
         val monthlyByCategory: Map<String, Double> = expenses
             .filter { it.timestamp >= monthStart }
             .groupBy { it.category }
@@ -198,6 +258,19 @@ class HomeViewModel(
             if (monthlyExpenses > 0.0 && monthDays > 0) {
                 add(DashboardInsight("Daily avg (month)", formatAmt(monthlyExpenses / monthDays)))
             }
+            
+            // Add financial health insight
+            financialHealth?.let { health ->
+                add(DashboardInsight("Financial Health", "${health.score}/100 (${health.grade.label})"))
+            }
+            
+            // Add savings potential insight
+            savingsProjection?.let { projection ->
+                val bestProjection = projection.projections.maxByOrNull { it.reductionPercent }
+                bestProjection?.let { p ->
+                    add(DashboardInsight("Savings potential", "+${formatAmt(p.annualSavingsIncrease)}/yr if cut ${p.reductionPercent}% non-essential"))
+                }
+            }
         }
 
         val active   = friends.filter { !it.settled }
@@ -206,9 +279,18 @@ class HomeViewModel(
 
         val capWarning = buildCapWarning(prefs, globalDailyExpenses, globalMonthlyExpenses, globalYearlyExpenses)
 
+        // Categorize transactions for AI insights
+        val categorizedTransactions = categorizeExpense.categorizeAll(filtered)
+        val nonUsefulSpend = categorizedTransactions
+            .filter { it.second.classification == com.phi.nance.domain.model.Classification.NON_USEFUL }
+            .sumOf { it.first.amount }
+        val usefulSpend = categorizedTransactions
+            .filter { it.second.classification == com.phi.nance.domain.model.Classification.USEFUL }
+            .sumOf { it.first.amount }
+
         HomeUiState(
             transactionsByDate = groupByDate(filtered),
-            accounts           = accounts,
+            accounts           = accountsList,
             selectedAccountId  = selectedAccountId,
             monthlyExpenses    = monthlyExpenses,
             monthlyIncome         = monthlyIncome,
@@ -230,7 +312,13 @@ class HomeViewModel(
             quickEntryAccountId = quickEntryAccountId,
             snackbarMessage     = snackbar,
             capWarning         = capWarning,
-            isLoading          = false
+            isLoading          = false,
+            financialHealth    = financialHealth,
+            savingsProjection  = savingsProjection,
+            upcomingBills      = upcomingBills,
+            categorizedTransactions = categorizedTransactions,
+            nonUsefulSpend     = nonUsefulSpend,
+            usefulSpend        = usefulSpend
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 
