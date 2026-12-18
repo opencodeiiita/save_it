@@ -1,30 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:pathData="M31,63.928c0,0 6.4,-11 12.1,-13.1c7.2,-2.6 26,-1.4 26,-1.4l38.1,38.1L107,108.928l-32,-1L31,63.928z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="85.84757"
-                android:endY="92.4963"
-                android:startX="42.9492"
-                android:startY="49.59793"
-                android:type="linear">
-                <item
-                    android:color="#44000000"
-                    android:offset="0.0" />
-                <item
-                    android:color="#00000000"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="nonZero"
-        android:pathData="M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z"
-        android:strokeWidth="1"
-        android:strokeColor="#00000000" />
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:translateX="143.36"
+        android:translateY="143.36">
+
+        <!-- Soft floor shadow under slot -->
+        <path android:pathData="M129,807a385,94 0 1,0 770,0a385,94 0 1,0 -770,0z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="514"
+                    android:centerY="807"
+                    android:gradientRadius="385"
+                    android:type="radial">
+                    <item android:color="#57051D63" android:offset="0.0" />
+                    <item android:color="#00051D63" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Mint slot base shadow -->
+        <path
+            android:fillAlpha="0.65"
+            android:fillColor="#FF087B85"
+            android:pathData="M236,701h552a63,63 0 0,1 0,126h-552a63,63 0 0,1 0,-126z" />
+
+        <!-- Mint slot body -->
+        <path android:pathData="M236,687h552a63,63 0 0,1 0,126h-552a63,63 0 0,1 0,-126z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="845"
+                    android:endY="813"
+                    android:startX="177"
+                    android:startY="716"
+                    android:type="linear">
+                    <item android:color="#FF59F6CD" android:offset="0.0" />
+                    <item android:color="#FF19CBA8" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Dark coin slot opening -->
+        <path
+            android:fillColor="#FF101F4C"
+            android:pathData="M258,722h508a28,28 0 0,1 0,56h-508a28,28 0 0,1 0,-56z" />
+
+        <!-- Coin ambient shadow -->
+        <path
+            android:fillAlpha="0.16"
+            android:fillColor="#FF153B9F"
+            android:pathData="M258,450a267,267 0 1,0 534,0a267,267 0 1,0 -534,0z" />
+
+        <!-- Coin 3D rim -->
+        <path android:pathData="M257,437a267,267 0 1,0 534,0a267,267 0 1,0 -534,0z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="746"
+                    android:endY="678"
+                    android:startX="288"
+                    android:startY="188"
+                    android:type="linear">
+                    <item android:color="#FFE5EFFB" android:offset="0.0" />
+                    <item android:color="#FF9AB8E2" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Coin face -->
+        <path android:pathData="M233,413a267,267 0 1,0 534,0a267,267 0 1,0 -534,0z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="685"
+                    android:endY="647"
+                    android:startX="312"
+                    android:startY="185"
+                    android:type="linear">
+                    <item android:color="#FFFBFDFF" android:offset="0.0" />
+                    <item android:color="#FFCDDCEF" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Inner coin ring -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M273,413a227,227 0 1,0 454,0a227,227 0 1,0 -454,0z"
+            android:strokeColor="#FFA6BFDF"
+            android:strokeWidth="14" />
+
+        <!-- Engraved S monogram outer stroke -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M611,323c-25,-31 -64,-47 -107,-47c-65,0 -114,33 -114,79c0,44 44,59 111,63c68,4 110,23 110,65c0,48 -50,80 -115,80c-46,0 -88,-17 -116,-51"
+            android:strokeLineCap="round"
+            android:strokeWidth="88">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="627"
+                    android:endY="553"
+                    android:startX="384"
+                    android:startY="287"
+                    android:type="linear">
+                    <item android:color="#FF2A5CB7" android:offset="0.0" />
+                    <item android:color="#FF172F76" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- White S monogram inner highlight -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M611,323c-25,-31 -64,-47 -107,-47c-65,0 -114,33 -114,79c0,44 44,59 111,63c68,4 110,23 110,65c0,48 -50,80 -115,80c-46,0 -88,-17 -116,-51"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="56" />
+    </group>
 </vector>

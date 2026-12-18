@@ -1,5 +1,11 @@
 # save_it
 
+[![Android CI](https://github.com/opencodeiiita/save_it/actions/workflows/android-ci.yml/badge.svg)](https://github.com/opencodeiiita/save_it/actions/workflows/android-ci.yml)
+
+<p align="center">
+  <img src="design-submissions/app-icon/sameergera-pro/save_it-icon.png" alt="save_it App Icon" width="140" />
+</p>
+
 **Track smarter. Spend better. Save more.**
 
 save_it is an open-source Android personal finance application designed to make expense tracking fast, intuitive, and effortless.
@@ -48,7 +54,7 @@ During OpenCode'26, we aim to introduce the following features and improvements:
 - [ ] AI-assisted expense categorization
 - [ ] Expense splitting and settlement management
 - [ ] Android home-screen widgets
-- [ ] Automated testing and CI
+- [x] Automated testing and CI
 - [ ] Improved accessibility and performance
 
 ## Tech Stack
@@ -158,6 +164,15 @@ Screens observe UI state using `StateFlow` and `collectAsStateWithLifecycle()`. 
 Room Database manages transaction persistence, while DataStore handles currency, theme and accent color preferences.
 
 Database schema changes must preserve existing user data through appropriate migrations.
+
+## Continuous Integration (CI)
+
+Every push to `main` and every pull request targeting `main` automatically runs the **Android CI** GitHub Actions workflow (`.github/workflows/android-ci.yml`):
+
+1. Sets up **JDK 17 (Temurin)**, **Android SDK** (`compileSdk 36`), and **Gradle 9.3.1** with automatic dependency/wrapper caching via `gradle/actions/setup-gradle@v4`.
+2. Executes all unit tests using `./gradlew testDebugUnitTest` and uploads HTML test reports (`unit-test-reports`) even on failure for debugging.
+3. Builds the debug APK using `./gradlew assembleDebug` and uploads `app-debug.apk` (`app-debug-apk`) as a downloadable workflow artifact on success.
+4. Fails the check immediately if compilation or any unit test fails.
 
 ## Contributing
 

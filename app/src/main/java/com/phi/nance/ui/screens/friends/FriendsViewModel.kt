@@ -2,6 +2,7 @@ package com.phi.nance.ui.screens.friends
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.phi.nance.domain.model.AmountInput
 import com.phi.nance.domain.model.Friend
 import com.phi.nance.domain.usecase.AddFriendUseCase
 import com.phi.nance.domain.usecase.GetFriendsUseCase
@@ -63,10 +64,12 @@ class FriendsViewModel(
             _ui.update { it.copy(addError = "Name is required") }
             return
         }
-        val amount = state.addAmount.toDoubleOrNull()
-        if (amount == null || amount <= 0) {
-            _ui.update { it.copy(addError = "Enter a valid amount") }
-            return
+        val amount = when (val result = AmountInput.parse(state.addAmount)) {
+            is AmountInput.Result.Valid   -> result.amount
+            is AmountInput.Result.Invalid -> {
+                _ui.update { it.copy(addError = result.message) }
+                return
+            }
         }
         val signedAmount = if (state.addTheyOweMe) amount else -amount
         viewModelScope.launch {

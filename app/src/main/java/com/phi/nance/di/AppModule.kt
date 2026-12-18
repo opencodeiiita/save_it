@@ -12,11 +12,13 @@ import com.phi.nance.domain.usecase.AddFriendUseCase
 import com.phi.nance.domain.usecase.AddTransactionUseCase
 import com.phi.nance.domain.usecase.DeleteAccountUseCase
 import com.phi.nance.domain.usecase.DeleteTransactionUseCase
+import com.phi.nance.domain.usecase.FilterTransactionsUseCase
 import com.phi.nance.domain.usecase.GetAccountsUseCase
 import com.phi.nance.domain.usecase.GetFriendsUseCase
 import com.phi.nance.domain.usecase.GetTransactionsUseCase
 import com.phi.nance.domain.usecase.ParseQuickEntryUseCase
 import com.phi.nance.domain.usecase.SettleFriendDebtUseCase
+import com.phi.nance.domain.usecase.SubmitQuickEntryUseCase
 import com.phi.nance.domain.usecase.UpdateTransactionUseCase
 import com.phi.nance.ui.screens.add.AddTransactionViewModel
 import com.phi.nance.ui.screens.analytics.AnalyticsViewModel
@@ -40,7 +42,9 @@ val appModule = module {
 
     // Use cases
     factory { ParseQuickEntryUseCase() }
+    factory { FilterTransactionsUseCase() }
     factory { AddTransactionUseCase(get()) }
+    factory { SubmitQuickEntryUseCase(get(), get()) }
     factory { DeleteTransactionUseCase(get()) }
     factory { UpdateTransactionUseCase(get()) }
     factory { GetTransactionsUseCase(get()) }
@@ -53,7 +57,7 @@ val appModule = module {
 
     // ViewModels
     viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { TransactionsViewModel(get(), get(), get()) }
+    viewModel { TransactionsViewModel(get(), get(), get(), get()) }
     viewModel { AnalyticsViewModel(get(), get()) }
     viewModel { SettingsViewModel(get()) }
     viewModel { AddTransactionViewModel(get(), get(), get()) }

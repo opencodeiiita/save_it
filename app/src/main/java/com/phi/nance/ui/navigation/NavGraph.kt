@@ -55,10 +55,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.phi.nance.domain.model.AmountInput
 import com.phi.nance.domain.model.Category
+import com.phi.nance.domain.model.errorOrNull
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.TransactionType
 import com.phi.nance.domain.usecase.AddTransactionUseCase
+import com.phi.nance.ui.util.formatAmountForInput
 import com.phi.nance.service.DetectedExpense
 import com.phi.nance.service.DetectedExpenseSource
 import com.phi.nance.service.NotificationEventBus
@@ -107,8 +110,7 @@ fun NavGraph() {
 
     LaunchedEffect(detectedExpense) {
         detectedExpense?.let { e ->
-            editAmount    = if (e.amount % 1.0 == 0.0) e.amount.toLong().toString()
-                           else "%.2f".format(e.amount)
+            editAmount    = formatAmountForInput(e.amount)
             editTitle     = e.merchant
             editCategory  = Category.OTHER
             editIsExpense = e.isExpense
@@ -170,10 +172,13 @@ fun NavGraph() {
                 }
                 composable<Screen.Home> {
                     HomeScreen(
-                        onNavigateToSettings = { navController.navigate(Screen.Settings) }
+                        onNavigateToSettings = { navController.navigate(Screen.Settings) },
+                        onNavigateToTransactions = { navController.navigate(Screen.Transactions) }
                     )
                 }
-                composable<Screen.Transactions>   { TransactionsScreen() }
+                composable<Screen.Transactions>   {
+                    TransactionsScreen(onBack = { navController.popBackStack() })
+                }
                 composable<Screen.Analytics>      { AnalyticsScreen() }
                 composable<Screen.Friends>        { FriendsScreen(onRegisterFabAction = {}) }
                 composable<Screen.Settings>(
@@ -227,7 +232,8 @@ fun NavGraph() {
                 onCategoryChange  = { editCategory = it },
                 onIsExpenseChange = { editIsExpense = it },
                 onConfirm = {
-                    val amt = editAmount.toDoubleOrNull() ?: return@DetectedExpenseSheet
+                    val amt = (AmountInput.parse(editAmount) as? AmountInput.Result.Valid)?.amount
+                        ?: return@DetectedExpenseSheet
                     scope.launch {
                         addTransaction(
                             Transaction(
@@ -262,6 +268,9 @@ private fun DetectedExpenseSheet(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val amountResult = AmountInput.parse(amount)
+    val amountError  = if (amount.isBlank()) null else amountResult.errorOrNull()
+
     Column(
         modifier            = Modifier
             .fillMaxWidth()
@@ -308,7 +317,8 @@ private fun DetectedExpenseSheet(
             shape         = MaterialTheme.shapes.large,
             modifier      = Modifier.fillMaxWidth(),
             singleLine    = true,
-            isError       = amount.toDoubleOrNull() == null && amount.isNotBlank()
+            isError       = amountError != null,
+            supportingText = amountError?.let { msg -> { Text(msg) } }
         )
 
         OutlinedTextField(
@@ -344,7 +354,7 @@ private fun DetectedExpenseSheet(
             Button(
                 onClick  = onConfirm,
                 shape    = MaterialTheme.shapes.large,
-                enabled  = amount.toDoubleOrNull() != null && amount.toDouble() > 0
+                enabled  = amountResult is AmountInput.Result.Valid
             ) {
                 Text("Add ${if (isExpense) "Expense" else "Income"}")
             }

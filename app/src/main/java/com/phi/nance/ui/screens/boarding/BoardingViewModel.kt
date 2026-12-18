@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.domain.model.Account
+import com.phi.nance.domain.model.AmountInput
 import com.phi.nance.domain.usecase.AddAccountUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,9 +55,9 @@ class BoardingViewModel(
         viewModelScope.launch {
             val s = _state.value
             preferencesDataStore.updateCurrency(s.currency)
-            preferencesDataStore.updateDailyCap(s.dailyCap.toDoubleOrNull() ?: 0.0)
-            preferencesDataStore.updateYearlyCap(s.yearlyCap.toDoubleOrNull() ?: 0.0)
-            preferencesDataStore.updateMonthlyCap(s.monthlyCap.toDoubleOrNull() ?: 0.0)
+            preferencesDataStore.updateDailyCap(capValue(s.dailyCap))
+            preferencesDataStore.updateYearlyCap(capValue(s.yearlyCap))
+            preferencesDataStore.updateMonthlyCap(capValue(s.monthlyCap))
             if (s.accountName.isNotBlank()) {
                 addAccount(Account(name = s.accountName, colorIndex = s.accountColorIndex))
             }
@@ -64,4 +65,8 @@ class BoardingViewModel(
             onDone()
         }
     }
+
+    /** The limits step won't continue while a limit is invalid, so this only sees valid text or blank. */
+    private fun capValue(text: String): Double =
+        (AmountInput.parseOptional(text) as? AmountInput.Result.Valid)?.amount ?: 0.0
 }

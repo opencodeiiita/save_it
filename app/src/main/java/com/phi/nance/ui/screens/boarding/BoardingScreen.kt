@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.phi.nance.data.datastore.SUPPORTED_CURRENCIES
+import com.phi.nance.domain.model.AmountInput
+import com.phi.nance.domain.model.errorOrNull
 import com.phi.nance.ui.theme.CardBlack
 import com.phi.nance.ui.theme.DeepBlack
 import com.phi.nance.ui.theme.PhiBlue
@@ -250,6 +252,8 @@ private fun OnboardingContent(
 
     val canContinue = when (state.step) {
         BoardingStep.ACCOUNT  -> state.accountName.isNotBlank()
+        BoardingStep.LIMITS   -> listOf(state.dailyCap, state.yearlyCap, state.monthlyCap)
+                                     .all { AmountInput.parseOptional(it) is AmountInput.Result.Valid }
         else                  -> true
     }
 
@@ -529,6 +533,7 @@ private fun LimitsStep(
 
 @Composable
 private fun CapField(label: String, value: String, onValue: (String) -> Unit) {
+    val error = AmountInput.parseOptional(value).errorOrNull()
     OutlinedTextField(
         value         = value,
         onValueChange = { if (it.all { c -> c.isDigit() || c == '.' }) onValue(it) },
@@ -537,6 +542,8 @@ private fun CapField(label: String, value: String, onValue: (String) -> Unit) {
         shape         = RoundedCornerShape(14.dp),
         modifier      = Modifier.fillMaxWidth(),
         singleLine    = true,
+        isError       = error != null,
+        supportingText = error?.let { msg -> { Text(msg) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         colors        = outlinedFieldColors()
     )

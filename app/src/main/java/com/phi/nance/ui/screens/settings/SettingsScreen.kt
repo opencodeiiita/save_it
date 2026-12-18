@@ -58,6 +58,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.phi.nance.data.datastore.AccentColor
 import com.phi.nance.data.datastore.SUPPORTED_CURRENCIES
 import com.phi.nance.data.datastore.ThemeMode
+import com.phi.nance.domain.model.AmountInput
+import com.phi.nance.domain.model.errorOrNull
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -248,6 +250,8 @@ private fun CapField(label: String, current: Double, onSave: (Double) -> Unit) {
     var text by remember(current) {
         mutableStateOf(if (current == 0.0) "" else current.toLong().toString())
     }
+    val result = AmountInput.parseOptional(text)
+    val error  = result.errorOrNull()
     OutlinedTextField(
         value           = text,
         onValueChange   = { text = it },
@@ -256,9 +260,12 @@ private fun CapField(label: String, current: Double, onSave: (Double) -> Unit) {
         modifier        = Modifier.fillMaxWidth(),
         singleLine      = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        isError         = error != null,
+        supportingText  = error?.let { msg -> { Text(msg) } },
         trailingIcon    = {
             TextButton(
-                onClick        = { onSave(text.toDoubleOrNull() ?: 0.0) },
+                onClick        = { (result as? AmountInput.Result.Valid)?.let { onSave(it.amount) } },
+                enabled        = error == null,
                 contentPadding = PaddingValues(horizontal = 12.dp)
             ) { Text("Save") }
         }

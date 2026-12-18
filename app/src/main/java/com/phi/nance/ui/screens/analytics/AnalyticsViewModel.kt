@@ -6,15 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.domain.model.Category
 import com.phi.nance.domain.model.TransactionType
+import com.phi.nance.domain.model.totalAmount
 import com.phi.nance.domain.usecase.GetTransactionsUseCase
 import com.phi.nance.ui.theme.CategoryColors
+import com.phi.nance.ui.util.DatePattern
+import com.phi.nance.ui.util.formatDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
 data class PieChartData(val label: String, val data: Double, val color: Color)
 
@@ -51,15 +51,11 @@ class AnalyticsViewModel(
     ) { transactions, prefs ->
         if (transactions.isEmpty()) return@combine AnalyticsUiState(currency = prefs.currency)
 
-        val sortKeyFmt = SimpleDateFormat("yyyy-MM", Locale.getDefault())
-        val labelFmt   = SimpleDateFormat("MMM yy",  Locale.getDefault())
-        val cal        = Calendar.getInstance()
-
-        fun sortKey(ts: Long): String { cal.timeInMillis = ts; return sortKeyFmt.format(cal.time) }
-        fun label(ts: Long): String   { cal.timeInMillis = ts; return labelFmt.format(cal.time)   }
+        fun sortKey(ts: Long): String = formatDate(ts, DatePattern.YEAR_MONTH_KEY)
+        fun label(ts: Long): String   = formatDate(ts, DatePattern.SHORT_MONTH_YEAR)
 
         val withKey    = transactions.map { it to sortKey(it.timestamp) }
-        val keyToLabel = transactions.associate { sortKey(it.timestamp) to label(it.timestamp) }
+        val keyToLabel = withKey.distinctBy { (_, k) -> k }.associate { (tx, k) -> k to label(tx.timestamp) }
 
         val expenses = transactions.filter { it.type == TransactionType.EXPENSE }
         val income   = transactions.filter { it.type == TransactionType.INCOME  }
@@ -67,13 +63,13 @@ class AnalyticsViewModel(
         // Monthly aggregates
         val monthlyExpense = withKey
             .filter { (tx, _) -> tx.type == TransactionType.EXPENSE }
-            .groupBy { (_, k) -> k }
-            .mapValues { e -> e.value.sumOf { (tx, _) -> tx.amount } }
+            .groupBy({ (_, k) -> k }, { (tx, _) -> tx })
+            .mapValues { e -> e.value.totalAmount() }
 
         val monthlyIncome = withKey
             .filter { (tx, _) -> tx.type == TransactionType.INCOME }
-            .groupBy { (_, k) -> k }
-            .mapValues { e -> e.value.sumOf { (tx, _) -> tx.amount } }
+            .groupBy({ (_, k) -> k }, { (tx, _) -> tx })
+            .mapValues { e -> e.value.totalAmount() }
 
         val avgExpense = if (monthlyExpense.isEmpty()) 0.0 else monthlyExpense.values.average()
         val avgIncome  = if (monthlyIncome.isEmpty())  0.0 else monthlyIncome.values.average()
@@ -91,13 +87,13 @@ class AnalyticsViewModel(
         }
 
         // Pie charts (percentage breakdown)
-        val totalExpense = expenses.sumOf { it.amount }
-        val totalIncome  = income.sumOf { it.amount }
+        val totalExpense = expenses.totalAmount()
+        val totalIncome  = income.totalAmount()
 
         val expensePie = expenses
             .groupBy { Category.fromSlug(it.category) }
             .map { (cat, txs) ->
-                val pct = if (totalExpense > 0) txs.sumOf { it.amount } / totalExpense * 100 else 0.0
+                val pct = if (totalExpense > 0) txs.totalAmount() / totalExpense * 100 else 0.0
                 PieChartData(
                     label = cat.label,
                     data  = pct,
@@ -110,7 +106,7 @@ class AnalyticsViewModel(
         val incomePie = income
             .groupBy { Category.fromSlug(it.category) }
             .map { (cat, txs) ->
-                val pct = if (totalIncome > 0) txs.sumOf { it.amount } / totalIncome * 100 else 0.0
+                val pct = if (totalIncome > 0) txs.totalAmount() / totalIncome * 100 else 0.0
                 PieChartData(
                     label = cat.label,
                     data  = pct,
@@ -131,7 +127,7 @@ class AnalyticsViewModel(
                     k == key &&
                     tx.type == TransactionType.EXPENSE &&
                     Category.fromSlug(tx.category) == cat
-                }.sumOf { (tx, _) -> tx.amount }
+                }.map { (tx, _) -> tx }.totalAmount()
             }
             ExpenseCategoriesComparison(
                 label  = cat.label,

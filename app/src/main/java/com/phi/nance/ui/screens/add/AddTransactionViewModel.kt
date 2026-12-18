@@ -3,6 +3,7 @@ package com.phi.nance.ui.screens.add
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.phi.nance.domain.model.Account
+import com.phi.nance.domain.model.AmountInput
 import com.phi.nance.domain.model.Category
 import com.phi.nance.domain.model.Recurrence
 import com.phi.nance.domain.model.Transaction
@@ -91,20 +92,21 @@ class AddTransactionViewModel(
         val state = _uiState.value
         var hasError = false
 
-        if (state.amount.isBlank() || state.amount.toDoubleOrNull() == null) {
-            _uiState.update { it.copy(amountError = "Enter a valid amount") }
+        val amountResult = AmountInput.parse(state.amount)
+        if (amountResult is AmountInput.Result.Invalid) {
+            _uiState.update { it.copy(amountError = amountResult.message) }
             hasError = true
         }
         if (state.title.isBlank()) {
             _uiState.update { it.copy(titleError = "Title is required") }
             hasError = true
         }
-        if (hasError) return
+        if (hasError || amountResult !is AmountInput.Result.Valid) return
 
         viewModelScope.launch {
             addTransaction(
                 Transaction(
-                    amount     = state.amount.toDouble(),
+                    amount     = amountResult.amount,
                     title      = state.title.trim(),
                     category   = state.category.name.lowercase(),
                     note       = state.note.trim(),

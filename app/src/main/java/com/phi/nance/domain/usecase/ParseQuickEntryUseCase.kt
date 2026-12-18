@@ -1,15 +1,18 @@
 package com.phi.nance.domain.usecase
 
+import com.phi.nance.domain.model.AmountInput
 import com.phi.nance.domain.model.Category
+import com.phi.nance.domain.model.Money
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.TransactionType
+import java.math.BigDecimal
 
 /**
  * Parses quick-entry strings into a Transaction.
  * Tokens can appear in any order:
- *   amount  — one or more digits, optional decimal, optional leading minus
- *   #tag    — word prefixed with # maps to a Category
- *   name    — everything else, joined with spaces
+ *   amount  — the first number, optional decimals (max 2), optional leading minus
+ *   #tag    — word prefixed with # maps to a Category (#income marks income)
+ *   name    — everything else, joined with single spaces
  *
  * Examples:
  *   "120 pizza #food"     → expense ₹120  "pizza"   FOOD
@@ -18,57 +21,88 @@ import com.phi.nance.domain.model.TransactionType
  *   "salary 5000 #income" → income  ₹5000 "salary"  OTHER  (type=INCOME, #income is not a category)
  *   "-500 refund"         → income  ₹500  "refund"  OTHER
  *   "120"                 → expense ₹120  "Expense" OTHER
+ *
+ * Rejected: no amount, zero, malformed numbers ("12.5.6"), more than 2 decimals,
+ * amounts above [MAX_AMOUNT] and unknown #tags.
  */
 class ParseQuickEntryUseCase {
 
-    private val numberPattern = Regex("""^-?\d+(?:\.\d+)?$""")
+    sealed interface Result {
+        data class Success(val transaction: Transaction) : Result
+        data class Failure(val error: QuickEntryError) : Result
+    }
 
-    data class ParseResult(val transaction: Transaction, val error: String? = null)
+    operator fun invoke(input: String): Result {
+        val tokens = input.trim().split(whitespace).filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return fail(QuickEntryError.Empty)
 
-    operator fun invoke(input: String): ParseResult? {
-        val trimmed = input.trim()
-        if (trimmed.isBlank()) return null
-
-        var amountRaw: String? = null
+        var amountToken: String? = null
         var categorySlug: String? = null
         val nameParts = mutableListOf<String>()
 
-        for (token in trimmed.split(Regex("""\s+"""))) {
+        for (token in tokens) {
             when {
                 token.startsWith("#") -> {
                     // Last #tag wins if user types more than one
                     val slug = token.removePrefix("#")
                     if (slug.isNotBlank()) categorySlug = slug
                 }
-                token.matches(numberPattern) -> {
-                    // First number is the amount; subsequent numbers become part of name
-                    if (amountRaw == null) amountRaw = token else nameParts += token
-                }
+                // First number is the amount; later numbers become part of the name
+                amountToken == null && looksNumeric.matches(token) -> amountToken = token
                 else -> nameParts += token
             }
         }
 
-        val amount = amountRaw?.toDoubleOrNull() ?: return ParseResult(
-            transaction = Transaction(amount = 0.0, title = trimmed, category = Category.OTHER.name.lowercase()),
-            error = "Add an amount — e.g. coffee 120 #food"
-        )
+        if (amountToken == null) return fail(QuickEntryError.MissingAmount)
+        if (!numberPattern.matches(amountToken)) return fail(QuickEntryError.InvalidAmount(amountToken))
 
-        val absAmount = Math.abs(amount)
-        val isIncomeSlug = categorySlug?.lowercase() == "income"
+        val value = BigDecimal(amountToken)
+        val absValue = value.abs()
+        if (absValue.stripTrailingZeros().scale() > Money.DECIMALS) return fail(QuickEntryError.TooManyDecimals)
+        if (absValue.signum() == 0) return fail(QuickEntryError.ZeroAmount)
+        if (absValue > MAX_AMOUNT) return fail(QuickEntryError.AmountTooLarge)
+
+        val isIncomeSlug = categorySlug.equals("income", ignoreCase = true)
         val category = when {
-            categorySlug.isNullOrBlank() || isIncomeSlug -> Category.OTHER
-            else -> Category.fromSlug(categorySlug)
+            categorySlug == null || isIncomeSlug -> Category.OTHER
+            else -> Category.entries.firstOrNull { it.name.equals(categorySlug, ignoreCase = true) }
+                ?: return fail(QuickEntryError.UnknownCategory(categorySlug))
         }
-        val type = if (isIncomeSlug || amount < 0) TransactionType.INCOME else TransactionType.EXPENSE
+        val type = if (isIncomeSlug || value.signum() < 0) TransactionType.INCOME else TransactionType.EXPENSE
         val title = nameParts.joinToString(" ").ifBlank { if (type == TransactionType.INCOME) "Income" else "Expense" }
 
-        return ParseResult(
-            transaction = Transaction(
-                amount   = absAmount,
+        return Result.Success(
+            Transaction(
+                amount   = absValue.toDouble(),
                 title    = title,
                 category = category.name.lowercase(),
                 type     = type
             )
         )
     }
+
+    private fun fail(error: QuickEntryError) = Result.Failure(error)
+
+    companion object {
+        /** Same upper limit as every other amount field and the SMS/notification parser. */
+        val MAX_AMOUNT: BigDecimal = AmountInput.MAX_AMOUNT
+
+        private val whitespace = Regex("""\s+""")
+        private val numberPattern = Regex("""^-?\d+(?:\.\d+)?$""")
+        // Anything made of digits, dots and commas, so "12.5.6" is reported instead of becoming the title
+        private val looksNumeric = Regex("""^-?[\d.,]*\d[\d.,]*$""")
+    }
+}
+
+sealed class QuickEntryError(val message: String) {
+    data object Empty : QuickEntryError("Type an amount and a title, e.g. coffee 120 #food")
+    data object MissingAmount : QuickEntryError("Add an amount, e.g. coffee 120 #food")
+    data class InvalidAmount(val token: String) : QuickEntryError("\"$token\" isn't a valid amount")
+    data object TooManyDecimals : QuickEntryError("Amounts can have at most 2 decimal places")
+    data object ZeroAmount : QuickEntryError("Amount must be more than 0")
+    data object AmountTooLarge : QuickEntryError(
+        "Amount can't be more than %,d".format(ParseQuickEntryUseCase.MAX_AMOUNT.toLong())
+    )
+    data class UnknownCategory(val tag: String) : QuickEntryError("#$tag isn't a category")
+    data object SaveFailed : QuickEntryError("Couldn't save that, please try again")
 }

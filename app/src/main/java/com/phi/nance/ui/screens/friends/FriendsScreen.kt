@@ -51,7 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.phi.nance.domain.model.Friend
-import com.phi.nance.ui.components.formatAmount
+import com.phi.nance.ui.util.formatAmount
 import com.phi.nance.ui.theme.ExpenseRedDark
 import com.phi.nance.ui.theme.GradientEnd
 import com.phi.nance.ui.theme.GradientMid
@@ -296,7 +296,7 @@ private fun FriendCard(friend: Friend, onSettle: (() -> Unit)?) {
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    "%.2f".format(Math.abs(friend.amountOwed)),
+                    formatAmount(Math.abs(friend.amountOwed)),
                     style      = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color      = when {

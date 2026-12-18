@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +60,7 @@ import com.phi.nance.ui.theme.GradientEnd
 import com.phi.nance.ui.theme.GradientStart
 import com.phi.nance.ui.theme.IncomeGreenDark
 import com.phi.nance.ui.theme.PhiShimmer
+import com.phi.nance.ui.util.formatMoney
 
 private enum class SummaryPeriod(val tab: String, val spentLabel: String) {
     TODAY("Today", "spent today"),
@@ -109,13 +111,23 @@ fun SummaryCard(
     }
 
     // ── Animated expense counter ─────────────────────────────────────────────
-    val animatedExpense = remember { Animatable(0f) }
+    // Animates 0→1 progress rather than the amount itself: a Float can't hold
+    // large amounts to the paisa, so the counter would settle on a wrong value.
+    var counterFrom     by remember { mutableDoubleStateOf(0.0) }
+    var counterTo       by remember { mutableDoubleStateOf(0.0) }
+    val counterProgress = remember { Animatable(1f) }
     LaunchedEffect(expense) {
-        animatedExpense.animateTo(
-            targetValue   = expense.toFloat(),
+        counterFrom = counterFrom + (counterTo - counterFrom) * counterProgress.value
+        counterTo   = expense
+        counterProgress.snapTo(0f)
+        counterProgress.animateTo(
+            targetValue   = 1f,
             animationSpec = tween(durationMillis = 650, easing = EaseOutQuart)
         )
     }
+    val shownExpense =
+        if (counterProgress.value >= 1f) counterTo
+        else counterFrom + (counterTo - counterFrom) * counterProgress.value
 
     // ── Animated bar progress — smooth ease-out, no bounce ───────────────────
     val targetBarProgress = if (cap > 0.0) (capExpense / cap).coerceIn(0.0, 1.0).toFloat() else 0f
@@ -184,7 +196,7 @@ fun SummaryCard(
 
             // ── Animated counter ─────────────────────────────────────────────
             Text(
-                text  = "${formatAmount(animatedExpense.value.toDouble())} $currency",
+                text  = formatMoney(shownExpense, currency),
                 style = MaterialTheme.typography.displaySmall.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize   = 40.sp
@@ -214,7 +226,7 @@ fun SummaryCard(
                             color = Color.White
                         )
                         Text(
-                            "$currency ${formatAmount(cap)}",
+                            formatMoney(cap, currency),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White
                         )

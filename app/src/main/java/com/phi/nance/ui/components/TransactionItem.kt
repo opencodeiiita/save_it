@@ -34,9 +34,9 @@ import com.phi.nance.ui.theme.IncomeGreenDark
 import com.phi.nance.ui.theme.PhiBlue
 import com.phi.nance.ui.theme.PhiBlueDeep
 import com.phi.nance.ui.theme.PhiBlueLight
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.phi.nance.ui.util.DatePattern
+import com.phi.nance.ui.util.formatDate
+import com.phi.nance.ui.util.formatMoney
 
 @Composable
 fun TransactionItem(
@@ -49,13 +49,13 @@ fun TransactionItem(
     val isExpense    = transaction.type == TransactionType.EXPENSE
     val amountColor  = if (isExpense) MaterialTheme.colorScheme.error else IncomeGreenDark
     val amountPrefix = if (isExpense) "−" else "+"
-    val timeStr      = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(transaction.timestamp))
+    val timeStr      = formatDate(transaction.timestamp, DatePattern.TIME)
 
     Row(
         modifier          = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(CardBlack)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable { onClick() }
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -77,6 +77,7 @@ fun TransactionItem(
             Text(
                 text       = transaction.title,
                 style      = MaterialTheme.typography.bodyLarge,
+                color      = MaterialTheme.colorScheme.onSurface,
                 maxLines   = 1,
                 overflow   = TextOverflow.Ellipsis
             )
@@ -100,14 +101,10 @@ fun TransactionItem(
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Text(
-                text       = "$amountPrefix${formatAmount(transaction.amount)} $currency",
+                text       = amountPrefix + formatMoney(transaction.amount, currency),
                 style      = MaterialTheme.typography.bodySmall,
                 color      = amountColor
             )
         }
     }
 }
-
-fun formatAmount(amount: Double): String =
-    if (amount % 1.0 == 0.0) amount.toLong().toString()
-    else "%.2f".format(amount)

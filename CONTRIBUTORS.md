@@ -19,7 +19,7 @@ Add your entry at the bottom of the table using the format below. Do not modify 
 | Ankit Bhadra (Contributor) | [@epsilon-rbtcs](https://github.com/epsilon-rbtcs) | CSV/JSON/PDF Export & Backup |
 | Sameer Gera | [@sameergera-pro](https://github.com/sameergera-pro) | AI-Powered Smart Categorization |
 | Abhinav Kumar(IIT2026024) | [@kumarabhinav21](https://github.com/kumarabhinav21) | Budget limit: Sends a warning via SMS, whenever the user reaches the upper cap. |
-| Aarav Shah                  | [@aarav471471](https://github.com/Aarav471471)|72-hour impulse-purchase cooldown vault|
+| Aarav Shah | [@aarav471471](https://github.com/Aarav471471)|72-hour impulse-purchase cooldown vault|
 | Aman Kumar | [@aman13-oss](https://github.com/aman13-oss) | Adaptive daily budget that adjusts the remaining spending allowance based on previous expenses and monthly budget. |
 | Rajeev Kumawat (Contributor) | [@rajeev-k47](https://github.com/rajeev-k47) | Monthly and category-wise budgets with progress bars and overspend alerts |
 | Adarsh Yadav (Contributor)| [@novaris08](https://github.com/novaris08) | Encrypted backup and restore of expense data
@@ -42,3 +42,21 @@ Add your entry at the bottom of the table using the format below. Do not modify 
 | Pratham Makwana | [@pdmakwana2010](https://github.com/pdmakwana2010) | Automated monthly reminders to log savings and track target progress |
 | Pranshu Sethi | [@iampranshusethi](https://github.com/iampranshusethi) | A monthly budget for each category, with a warning when I cross 80% of it |
 | Lakshmi Pranay Tej Ravulakol | [@Pranay207](https://github.com/Pranay207) | Undo recent transaction deletion with a short recovery window. |
+| Yug Patni | [@yugpatni2612-bit](https://github.com/yugpatni2612-bit) | Split-bill tracker for group outings that automatically calculates who owes whom and links each settled share back to my personal expense log |
+| Md Affan Ali | [@iaffaan](https://github.com/iaffaan) | Let me set a weekly spending limit for campus meals and show how much I can spend per day until Sunday. |
+| Parv Arhatia | [@parvarh26](https://github.com/parvarh26) | Smart recurring-subscription renewal detector with one-tap budget lock alerts before auto-debit. |
+| Mann Kumar Gupta | [@mann126](https://github.com/mann126) | A budget splitting feature for trips and daily expenses, which would help the consumer to connect and the app to expand more |
+| Prakhar Gupta | [@prakhar81980](https://github.com/prakhar81980) | Data visualisation for spend in different categories, and many other aspects like increase/decrease in spends for different categories |
+| Hritika Singh| [@hritikaaaaa](https://github.com/hritikaaaaa) | A feature which nudges you by notification at night asking what you spent today, and you can tag each spend with your mood so you'll be able to track when you spend the most. At the end of the month you get a song which matches your spending mood, that keeps you excited. |
+| Nitish Mittal | [@nitishmittal2007-maker](https://github.com/nitishmittal2007-maker) | Smart expense reminders and monthly budget summary |
+| Praveen Lohar | [iec2026041-dot](https://github.com/iec2026041-dot) | Custom tags and categories to organize saved items and make them easier to find. |
+| Anushka Ghosh | [@Code-0ne](https://github.com/Code-0ne) | Biometric authentication to secure personal financial data |
+| Subham Kumar | [@Subham-531](https://github.com/Subham-531) | A hostel expense tracker that shows my remaining monthly budget and daily safe spending limit. |
+| Shlok Sangwan | [@shloksangwan](https://github.com/shloksangwan) | A home-screen widget that shows how much I have spent today and how much of my daily budget is left. |
+| Himanshi Yadav | [@yhimanshi](https://github.com/yhimanshi) | Expense splitting among friends or people |
+| Vyom Vyas | [@VyomVyas4765](https://github.com/VyomVyas4765) | Let quick entry take a date word, so `120 pizza #food yesterday` logs it on yesterday's date instead of today |
+| Shashwat Kushwaha| [@SHASHWAT2208](https://github.com/SHASHWAT2208) | Add Recurring expense management to avoid unnecessary retabulation |
+| Naman Agrawal | [@iec-bits](https://github.com/iec-bits) | A savings tracker that track spending, and monitor monthly savings against a budget. |
+| Sushant Ravi| [@Sushant-Ravi14](https://github.com/Sushant-Ravi14) | Category-Wise Monthly Budgets & Cap Alerts |
+| Shivansh Singh | [@0x-code-ss](https://github.com/0x-code-ss) | Add an AI which would auto fill the category such as pizza bought and price in the database just by lookin g at the UPI payment details like the name.|
+|Vishvendra singh | [@vishvendrasingh-maker](https://github.com/vishvendrasingh-maker) | Add a daily expense planning system to monitor spending habits and maximize savings. |
