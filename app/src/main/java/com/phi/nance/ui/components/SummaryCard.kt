@@ -18,10 +18,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,8 +31,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,20 +58,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phi.nance.ui.theme.GradientEnd
-import com.phi.nance.ui.theme.GradientStart
+import com.phi.nance.ui.theme.GradientMid
 import com.phi.nance.ui.theme.IncomeGreenDark
 import com.phi.nance.ui.theme.PhiShimmer
+import com.phi.nance.ui.util.formatAmount
 import com.phi.nance.ui.util.formatMoney
+import kotlin.math.abs
 
 private enum class SummaryPeriod(val tab: String, val spentLabel: String) {
-    TODAY("Today", "spent today"),
-    MONTH("Month", "spent this month"),
-    YEAR ("Year",  "spent this year")
+    TODAY("Today", "Spent today"),
+    MONTH("Month", "Spent this month"),
+    YEAR ("Year",  "Spent this year")
 }
 
 @Composable
@@ -86,24 +98,28 @@ fun SummaryCard(
     totalOwedToMe: Double = 0.0,
     totalIOwe: Double     = 0.0,
     brush: Brush?         = null,
+    accountLabel: String  = "All Accounts",
+    accountDotColor: Color? = null,
     modifier: Modifier    = Modifier
 ) {
     var activePeriod by remember { mutableStateOf(SummaryPeriod.TODAY) }
     var cardSize     by remember { mutableStateOf(IntSize.Zero) }
 
-    // ── Compute current period values ────────────────────────────────────────
     val expense = when (activePeriod) {
         SummaryPeriod.TODAY -> dailyExpenses
         SummaryPeriod.MONTH -> monthlyExpenses
         SummaryPeriod.YEAR  -> yearlyExpenses
+    }
+    val income = when (activePeriod) {
+        SummaryPeriod.TODAY -> dailyIncome
+        SummaryPeriod.MONTH -> monthlyIncome
+        SummaryPeriod.YEAR  -> yearlyIncome
     }
     val cap = when (activePeriod) {
         SummaryPeriod.TODAY -> dailyCap
         SummaryPeriod.MONTH -> monthlyCap
         SummaryPeriod.YEAR  -> yearlyCap
     }
-
-    // Global (all-account) spending used for the cap bar so limits stay account-agnostic
     val capExpense = when (activePeriod) {
         SummaryPeriod.TODAY -> globalDailyExpenses
         SummaryPeriod.MONTH -> globalMonthlyExpenses
@@ -129,124 +145,318 @@ fun SummaryCard(
         if (counterProgress.value >= 1f) counterTo
         else counterFrom + (counterTo - counterFrom) * counterProgress.value
 
-    // ── Animated bar progress — smooth ease-out, no bounce ───────────────────
-    val targetBarProgress = if (cap > 0.0) (capExpense / cap).coerceIn(0.0, 1.0).toFloat() else 0f
-    val springBarProgress by animateFloatAsState(
+    val rawCapRatio = if (cap > 0.0) (capExpense / cap) else 0.0
+    val targetBarProgress = rawCapRatio.coerceIn(0.0, 1.0).toFloat()
+    val animatedBarProgress by animateFloatAsState(
         targetValue   = targetBarProgress,
-        animationSpec = tween(durationMillis = 700, easing = EaseOutQuart),
-        label = "bar_progress"
+        animationSpec = tween(durationMillis = 650, easing = EaseOutQuart),
+        label         = "bar_progress"
+    )
+    val barColor by animateColorAsState(
+        targetValue = when {
+            rawCapRatio >= 0.95 -> Color(0xFFFF8A80)
+            rawCapRatio >= 0.75 -> Color(0xFFFFD54F)
+            else                -> Color.White
+        },
+        animationSpec = tween(350),
+        label         = "bar_color"
     )
 
-    // ── Shimmer ──────────────────────────────────────────────────────────────
     val shimmerTransition = rememberInfiniteTransition(label = "summary_shimmer")
     val shimmerOffset by shimmerTransition.animateFloat(
-        initialValue  = -2f * cardSize.width.toFloat(),
-        targetValue   =  2f * cardSize.width.toFloat(),
+        initialValue  = -2f * cardSize.width.toFloat().coerceAtLeast(1f),
+        targetValue   =  2f * cardSize.width.toFloat().coerceAtLeast(1f),
         animationSpec = infiniteRepeatable(
-            animation  = tween(2800, easing = LinearEasing),
+            animation  = tween(3400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmer_x"
     )
 
-    val backgroundBrush = Brush.linearGradient(
-        colors = listOf(GradientStart, GradientEnd),
+    val defaultBrush = Brush.linearGradient(
+        colors = listOf(Color(0xFF0A3A7E), GradientEnd, GradientMid),
         start  = Offset(0f, 0f),
         end    = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
     )
     val shimmerBrush = Brush.linearGradient(
-        colors   = listOf(Color.Transparent, PhiShimmer.copy(alpha = 0.18f), Color.Transparent),
+        colors   = listOf(Color.Transparent, PhiShimmer.copy(alpha = 0.14f), Color.Transparent),
         start    = Offset(shimmerOffset, 0f),
-        end      = Offset(shimmerOffset + cardSize.width.toFloat(), cardSize.height.toFloat()),
+        end      = Offset(shimmerOffset + cardSize.width.toFloat().coerceAtLeast(1f), cardSize.height.toFloat().coerceAtLeast(1f)),
         tileMode = TileMode.Clamp
     )
+
+    val cardShape = RoundedCornerShape(28.dp)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(brush ?: backgroundBrush)
+            .clip(cardShape)
+            .background(brush ?: defaultBrush)
+            .border(1.dp, Color.White.copy(alpha = 0.16f), cardShape)
             .onGloballyPositioned { cardSize = it.size }
+            .semantics {
+                contentDescription = "$accountLabel ${activePeriod.spentLabel}: ${formatAmount(expense)} $currency"
+            }
     ) {
+        // Subtle geometric depth highlights
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawCircle(
+                color  = Color.White.copy(alpha = 0.07f),
+                radius = size.minDimension * 0.65f,
+                center = Offset(size.width * 0.92f, size.height * 0.12f)
+            )
+            drawCircle(
+                color  = Color.White.copy(alpha = 0.045f),
+                radius = size.minDimension * 0.48f,
+                center = Offset(size.width * 0.08f, size.height * 0.96f)
+            )
+        }
+
+        // Gentle glass shimmer sweep
         Box(modifier = Modifier.matchParentSize().background(shimmerBrush))
 
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(20.dp)) {
 
-            // ── Period selector tabs ─────────────────────────────────────────
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SummaryPeriod.entries.forEach { period ->
-                    val selected = period == activePeriod
+            // ── Top row: Account badge + Period segmented pills ─────────────
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment     = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment     = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(accountDotColor ?: PhiShimmer)
+                    )
+                    Text(
+                        text     = accountLabel,
+                        style    = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color    = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.22f))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    SummaryPeriod.entries.forEach { period ->
+                        val selected = period == activePeriod
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (selected) Color.White else Color.Transparent)
+                                .clickable(role = Role.Tab) { activePeriod = period }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text  = period.tab,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) Color(0xFF0D47A1) else Color.White.copy(alpha = 0.78f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            // ── Period label + Net flow badge ───────────────────────────────
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment     = Alignment.CenterVertically
+            ) {
+                Text(
+                    text  = activePeriod.spentLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.78f)
+                )
+
+                if (income > 0.0) {
+                    val net = income - expense
+                    val netPrefix = if (net >= 0.0) "+" else "−"
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(if (selected) Color.Black.copy(0.25f) else Color.Transparent)
-                            .clickable { activePeriod = period }
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .background(
+                                if (net >= 0.0) IncomeGreenDark.copy(alpha = 0.22f)
+                                else Color(0xFFFF8A80).copy(alpha = 0.22f)
+                            )
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text  = period.tab,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) Color.White else Color.White.copy(0.5f)
+                            text  = "Net $netPrefix${formatAmount(abs(net))} $currency",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (net >= 0.0) Color(0xFFB9F6CA) else Color(0xFFFFCDD2)
                         )
                     }
                 }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // ── Hero animated total ─────────────────────────────────────────
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text  = formatAmount(shownExpense),
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontWeight    = FontWeight.Bold,
+                        fontSize      = 40.sp,
+                        letterSpacing = (-1).sp
+                    ),
+                    color    = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text     = currency,
+                    style    = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color    = Color.White.copy(alpha = 0.82f),
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
             }
 
             Spacer(Modifier.height(16.dp))
 
-            // ── Animated counter ─────────────────────────────────────────────
-            Text(
-                text  = formatMoney(shownExpense, currency),
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize   = 40.sp
-                ),
-                color = Color.White
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            // ── Spending cap bar — animated appearance and progress ──────────
-            AnimatedVisibility(
-                visible = cap > 0.0,
-                enter   = expandVertically(
-                              animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                          ) + fadeIn(tween(300)),
-                exit    = shrinkVertically(tween(250)) + fadeOut(tween(200))
-            ) {
-                Column {
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            "${(springBarProgress * 100).toInt()}%",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White
-                        )
-                        Text(
-                            formatMoney(cap, currency),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    LinearProgressIndicator(
-                        progress = { springBarProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(14.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black)
-                            .padding(1.dp),
-                        color = Color.White,
-                        trackColor = Color.Black,
-                        drawStopIndicator = {},
-                        strokeCap = StrokeCap.Round
+            // ── Frosted dual Income / Expenses metric row ───────────────────
+            AnimatedContent(
+                targetState   = Triple(activePeriod, income, expense),
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                label         = "period_metrics"
+            ) { (_, periodIncome, periodExpense) ->
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HeroMiniMetric(
+                        label      = "Income",
+                        value      = "+${formatAmount(periodIncome)} $currency",
+                        isIncome   = true,
+                        modifier   = Modifier.weight(1f)
+                    )
+                    HeroMiniMetric(
+                        label      = "Expenses",
+                        value      = "−${formatAmount(periodExpense)} $currency",
+                        isIncome   = false,
+                        modifier   = Modifier.weight(1f)
                     )
                 }
             }
+
+            // ── Budget cap progress bar (when cap configured) ───────────────
+            AnimatedVisibility(
+                visible = cap > 0.0,
+                enter   = expandVertically(
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                ) + fadeIn(tween(280)),
+                exit    = shrinkVertically(tween(220)) + fadeOut(tween(180))
+            ) {
+                val pct = (rawCapRatio * 100).toInt()
+                val remaining = cap - capExpense
+                val statusText = if (remaining >= 0.0) {
+                    "${formatAmount(remaining)} $currency left"
+                } else {
+                    "Over by ${formatAmount(abs(remaining))} $currency"
+                }
+
+                Column(modifier = Modifier.padding(top = 14.dp)) {
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text  = "Budget · $statusText",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White.copy(alpha = 0.88f)
+                        )
+                        Text(
+                            text  = "$pct% of ${formatMoney(cap, currency)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = barColor
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress          = { animatedBarProgress },
+                        modifier          = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(CircleShape),
+                        color             = barColor,
+                        trackColor        = Color.White.copy(alpha = 0.22f),
+                        drawStopIndicator = {},
+                        strokeCap         = StrokeCap.Round
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroMiniMetric(
+    label: String,
+    value: String,
+    isIncome: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val iconTint = if (isIncome) Color(0xFF80E2B5) else Color(0xFFFFB4AB)
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.12f))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(iconTint.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector        = if (isIncome) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                contentDescription = label,
+                tint               = iconTint,
+                modifier           = Modifier.size(16.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text     = label,
+                style    = MaterialTheme.typography.labelSmall,
+                color    = Color.White.copy(alpha = 0.72f),
+                maxLines = 1
+            )
+            Text(
+                text     = value,
+                style    = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color    = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

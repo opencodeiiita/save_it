@@ -1,11 +1,16 @@
 package com.phi.nance.ui.screens.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,51 +28,64 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -76,24 +94,36 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.phi.nance.R
 import com.phi.nance.domain.model.Account
 import com.phi.nance.domain.model.AmountInput
+import com.phi.nance.domain.model.Category
+import com.phi.nance.domain.model.Recurrence
+import com.phi.nance.domain.model.Transaction
+import com.phi.nance.domain.model.TransactionType
 import com.phi.nance.domain.model.errorOrNull
+import com.phi.nance.ui.components.CategoryChipRow
 import com.phi.nance.ui.components.EmptyTransactionsState
 import com.phi.nance.ui.components.QuickEntryBar
 import com.phi.nance.ui.components.SummaryCard
 import com.phi.nance.ui.components.TransactionItem
+import com.phi.nance.ui.util.formatAmount
 import com.phi.nance.ui.theme.CategoryColors
-import com.phi.nance.ui.theme.PhiBlue
+import com.phi.nance.ui.theme.IncomeGreen
+import com.phi.nance.ui.theme.IncomeGreenDark
 import com.phi.nance.ui.theme.PhiBlueAccent
 import com.phi.nance.ui.theme.PhiShimmer
 import com.phi.nance.ui.util.DatePattern
@@ -101,38 +131,19 @@ import com.phi.nance.ui.util.formatAmountForInput
 import com.phi.nance.ui.util.formatDate
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import com.phi.nance.domain.model.Category
-import com.phi.nance.domain.model.Recurrence
-import com.phi.nance.domain.model.Transaction
-import com.phi.nance.domain.model.TransactionType
-import com.phi.nance.ui.components.CategoryChipRow
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SelectableChipColors
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.ui.Alignment
 
-// "All accounts" card gradient — premium deep-blue diagonal
+
+// "All accounts" card gradient — signature deep-blue fintech diagonal
 private val allAccountsBrush = Brush.linearGradient(
-    colors = listOf(Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1E88E5)),
+    colors = listOf(Color(0xFF0A3A7E), Color(0xFF1565C0), Color(0xFF1E88E5)),
     start  = Offset(0f, 0f),
     end    = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
 )
 
 // Per-account gradient derived from the account's accent color
 private fun accountBrush(baseColor: Color): Brush {
-    val darker  = lerp(baseColor, Color.Black, 0.38f)
-    val lighter = lerp(baseColor, Color.White, 0.18f)
+    val darker  = lerp(baseColor, Color.Black, 0.42f)
+    val lighter = lerp(baseColor, Color.White, 0.14f)
     return Brush.linearGradient(
         colors = listOf(darker, baseColor, lighter),
         start  = Offset(0f, 0f),
@@ -151,28 +162,49 @@ fun HomeScreen(
 ) {
     val uiState           by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior    = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val snackbarHostState = remember { SnackbarHostState() }
     val screenAlpha       = remember { Animatable(0f) }
     var showAddAccount    by rememberSaveable { mutableStateOf(false) }
     var txToDelete        by remember { mutableStateOf<Transaction?>(null) }
     var txToEdit          by remember { mutableStateOf<Transaction?>(null) }
     var showAddSheet      by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { screenAlpha.animateTo(1f, tween(350)) }
+    val isLightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+
+    LaunchedEffect(Unit) { screenAlpha.animateTo(1f, tween(320)) }
+
+    LaunchedEffect(uiState.snackbarMessage) {
+        uiState.snackbarMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearSnackbar()
+        }
+    }
+
+    val totalTxCount = remember(uiState.transactionsByDate) {
+        uiState.transactionsByDate.sumOf { it.second.size }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .graphicsLayer { alpha = screenAlpha.value }
             .imePadding()
     ) {
-        // Ambient background gradient
+        // Soft theme-aware ambient blue aura behind header & hero card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(300.dp)
-                .alpha(0.38f)
+                .height(290.dp)
+                .alpha(if (isLightTheme) 0.22f else 0.30f)
                 .background(
-                    Brush.verticalGradient(listOf(PhiShimmer, PhiBlueAccent, Color.Transparent))
+                    Brush.verticalGradient(
+                        listOf(
+                            PhiShimmer,
+                            PhiBlueAccent.copy(alpha = 0.45f),
+                            Color.Transparent
+                        )
+                    )
                 )
         )
 
@@ -180,6 +212,14 @@ fun HomeScreen(
             modifier            = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor      = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost        = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier  = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = 86.dp)
+                )
+            },
             topBar = {
                 MediumTopAppBar(
                     title = {
@@ -192,45 +232,62 @@ fun HomeScreen(
                                 modifier = Modifier.graphicsLayer { alpha = dateAlpha }
                             )
                             Text(
-                                text  = "Save.it",
+                                text = buildAnnotatedString {
+                                    append("Save")
+                                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                        append(".")
+                                    }
+                                    append("it")
+                                },
                                 style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontWeight = FontWeight.Normal
-                                )
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     },
                     actions = {
-                        IconButton(onClick = onNavigateToTransactions) {
-                            Icon(
-                                imageVector        = Icons.Default.Search,
-                                contentDescription = "Search & Transaction History",
-                                tint               = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        IconButton(onClick = onNavigateToSettings) {
-                            Icon(
-                                painter            = painterResource(R.drawable.settings),
-                                contentDescription = "Settings",
-                                tint               = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        HeaderActionButton(
+                            onClick = onNavigateToTransactions,
+                            content = {
+                                Icon(
+                                    imageVector        = Icons.Default.Search,
+                                    contentDescription = "Search & Transaction History",
+                                    tint               = MaterialTheme.colorScheme.onSurface,
+                                    modifier           = Modifier.size(20.dp)
+                                )
+                            }
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        HeaderActionButton(
+                            onClick = onNavigateToSettings,
+                            content = {
+                                Icon(
+                                    painter            = painterResource(R.drawable.settings),
+                                    contentDescription = "Settings",
+                                    tint               = MaterialTheme.colorScheme.onSurface,
+                                    modifier           = Modifier.size(20.dp)
+                                )
+                            }
+                        )
+                        Spacer(Modifier.width(12.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor         = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
+                        scrolledContainerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
                     ),
                     scrollBehavior = scrollBehavior
                 )
             },
         ) { innerPadding ->
             LazyColumn(
-                modifier            = Modifier
+                modifier       = Modifier
                     .fillMaxSize()
                     .padding(top = innerPadding.calculateTopPadding()),
-                contentPadding      = PaddingValues(vertical = 16.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
             ) {
-                // Account carousel — chips + pager + dot indicator
-                item {
+                // Account switcher + Hero Summary Card Carousel
+                item(key = "account_carousel") {
                     AccountCarousel(
                         accounts              = uiState.accounts,
                         selectedAccountId     = uiState.selectedAccountId,
@@ -254,21 +311,119 @@ fun HomeScreen(
                     )
                 }
 
-                // Transactions grouped by date
+                // Contextual budget cap warning banner (only when >= 90% of a configured cap)
+                item(key = "cap_warning") {
+                    AnimatedVisibility(
+                        visible = uiState.capWarning != null,
+                        enter   = expandVertically(tween(260)) + fadeIn(tween(220)),
+                        exit    = shrinkVertically(tween(200)) + fadeOut(tween(160))
+                    ) {
+                        uiState.capWarning?.let { warning ->
+                            CapWarningBanner(
+                                message  = warning,
+                                currency = uiState.preferences.currency,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Contextual Friends split bento row (only when active friend balances exist)
+                if (uiState.totalOwedToMe > 0.0 || uiState.totalIOwe > 0.0) {
+                    item(key = "friends_bento") {
+                        FriendsBalanceStrip(
+                            owedToMe     = uiState.totalOwedToMe,
+                            iOwe         = uiState.totalIOwe,
+                            currency     = uiState.preferences.currency,
+                            isLightTheme = isLightTheme,
+                            modifier     = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)
+                        )
+                    }
+                }
+
+                // Transactions section
                 if (!uiState.isLoading && uiState.transactionsByDate.isEmpty()) {
-                    item {
+                    item(key = "empty_state") {
                         EmptyTransactionsState()
                     }
                 } else if (!uiState.isLoading) {
-                    item { Spacer(Modifier.height(16.dp)) }
+                    item(key = "activity_header") {
+                        Row(
+                            modifier              = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 10.dp, top = 20.dp, bottom = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment     = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment     = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text  = "Recent Activity",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text  = totalTxCount.toString(),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                            TextButton(onClick = onNavigateToTransactions) {
+                                Text(
+                                    text  = "See all",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+
                     uiState.transactionsByDate.forEach { (dateLabel, transactions) ->
+                        val dayExpenses = transactions
+                            .filter { it.type == TransactionType.EXPENSE }
+                            .sumOf { it.amount }
+                        val dayIncome = transactions
+                            .filter { it.type == TransactionType.INCOME }
+                            .sumOf { it.amount }
+
                         item(key = "header_$dateLabel") {
-                            Text(
-                                text     = dateLabel,
-                                style    = MaterialTheme.typography.bodyMedium,
-                                color    = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 6.dp)
-                            )
+                            Row(
+                                modifier              = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment     = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text  = dateLabel,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (dayExpenses > 0.0 || dayIncome > 0.0) {
+                                    val summaryText = when {
+                                        dayExpenses > 0.0 && dayIncome > 0.0 ->
+                                            "+${formatAmount(dayIncome)} / −${formatAmount(dayExpenses)} ${uiState.preferences.currency}"
+                                        dayExpenses > 0.0 ->
+                                            "−${formatAmount(dayExpenses)} ${uiState.preferences.currency}"
+                                        else ->
+                                            "+${formatAmount(dayIncome)} ${uiState.preferences.currency}"
+                                    }
+                                    Text(
+                                        text  = summaryText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
                         }
 
                         items(
@@ -284,32 +439,42 @@ fun HomeScreen(
                                 }
                             )
                             SwipeToDismissBox(
-                                state            = dismissState,
-                                modifier         = Modifier.animateItem(
-                                    fadeInSpec    = tween(280),
+                                state                       = dismissState,
+                                modifier                    = Modifier.animateItem(
+                                    fadeInSpec    = tween(260),
                                     fadeOutSpec   = tween(150),
                                     placementSpec = spring(stiffness = Spring.StiffnessMediumLow)
                                 ),
                                 enableDismissFromStartToEnd = false,
-                                backgroundContent = {
+                                backgroundContent           = {
                                     val isActive = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .padding(horizontal = 16.dp, vertical = 4.dp)
-                                            .clip(RoundedCornerShape(16.dp))
+                                            .clip(RoundedCornerShape(18.dp))
                                             .background(
                                                 if (isActive) Color(0xFFB71C1C)
-                                                else Color(0xFFEF9A9A).copy(alpha = 0.55f)
+                                                else MaterialTheme.colorScheme.errorContainer
                                             ),
                                         contentAlignment = Alignment.CenterEnd
                                     ) {
-                                        Icon(
-                                            imageVector        = Icons.Default.Delete,
-                                            contentDescription = "Delete",
-                                            tint               = Color.White,
-                                            modifier           = Modifier.padding(end = 20.dp)
-                                        )
+                                        Row(
+                                            modifier              = Modifier.padding(end = 20.dp),
+                                            verticalAlignment     = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text  = "Delete",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                color = if (isActive) Color.White else MaterialTheme.colorScheme.onErrorContainer
+                                            )
+                                            Icon(
+                                                imageVector        = Icons.Default.Delete,
+                                                contentDescription = "Delete",
+                                                tint               = if (isActive) Color.White else MaterialTheme.colorScheme.onErrorContainer
+                                            )
+                                        }
                                     }
                                 }
                             ) {
@@ -323,25 +488,31 @@ fun HomeScreen(
                         }
 
                         item(key = "gap_$dateLabel") {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(8.dp))
                         }
                     }
                 }
 
-                item { Spacer(Modifier.height(90.dp)) }
+                item(key = "bottom_spacer") { Spacer(Modifier.height(104.dp)) }
             }
         }
 
-        // Pinned quick-entry bar
+        // Theme-aware pinned quick-entry dock
         Box(
-            modifier         = Modifier
+            modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(0.96f)))
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                            MaterialTheme.colorScheme.background
+                        )
+                    )
                 )
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 60.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp, top = 42.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             QuickEntryBar(
@@ -416,6 +587,139 @@ fun HomeScreen(
     }
 }
 
+// ── Header Action Button ──────────────────────────────────────────────────────
+
+@Composable
+private fun HeaderActionButton(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        onClick  = onClick,
+        shape    = CircleShape,
+        color    = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+        border   = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        ),
+        modifier = Modifier.size(44.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            content()
+        }
+    }
+}
+
+// ── Cap Warning Banner ────────────────────────────────────────────────────────
+
+@Composable
+private fun CapWarningBanner(
+    message: String,
+    currency: String,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f))
+            .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f), shape)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector        = Icons.Rounded.WarningAmber,
+            contentDescription = "Budget limit warning",
+            tint               = MaterialTheme.colorScheme.error,
+            modifier           = Modifier.size(20.dp)
+        )
+        Text(
+            text     = "$message $currency",
+            style    = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+            color    = MaterialTheme.colorScheme.onErrorContainer,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+// ── Friends Balance Bento Strip ───────────────────────────────────────────────
+
+@Composable
+private fun FriendsBalanceStrip(
+    owedToMe: Double,
+    iOwe: Double,
+    currency: String,
+    isLightTheme: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val positiveColor = if (isLightTheme) IncomeGreen else IncomeGreenDark
+    val negativeColor = MaterialTheme.colorScheme.error
+
+    Row(
+        modifier              = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (owedToMe > 0.0) {
+            FriendsMiniCard(
+                label    = "Owed to you",
+                value    = "+${formatAmount(owedToMe)} $currency",
+                accent   = positiveColor,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (iOwe > 0.0) {
+            FriendsMiniCard(
+                label    = "You owe",
+                value    = "−${formatAmount(iOwe)} $currency",
+                accent   = negativeColor,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FriendsMiniCard(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment     = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text  = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text  = value,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = accent
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(accent)
+        )
+    }
+}
+
 // ── Account Carousel ──────────────────────────────────────────────────────────
 
 @Composable
@@ -445,13 +749,13 @@ private fun AccountCarousel(
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope      = rememberCoroutineScope()
 
-    // Pager scroll → ViewModel
+    // Pager scroll -> ViewModel
     LaunchedEffect(pagerState.settledPage) {
         val id = pages.getOrNull(pagerState.settledPage)?.id ?: 0L
         if (id != selectedAccountId) onAccountSelected(id)
     }
 
-    // ViewModel selection → Pager scroll
+    // ViewModel selection -> Pager scroll
     LaunchedEffect(selectedAccountId, pages) {
         val target = pages.indexOfFirst { (it?.id ?: 0L) == selectedAccountId }.coerceAtLeast(0)
         if (pagerState.settledPage != target) pagerState.animateScrollToPage(target)
@@ -459,7 +763,7 @@ private fun AccountCarousel(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
-        // Chip row
+        // Account filter chip row
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding        = PaddingValues(horizontal = 16.dp)
@@ -471,25 +775,59 @@ private fun AccountCarousel(
                         onAccountSelected(0L)
                         scope.launch { pagerState.animateScrollToPage(0) }
                     },
-                    label = { Text("All") }
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    label = {
+                        Text(
+                            "All",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+                        )
+                    }
                 )
             }
             itemsIndexed(accounts, key = { _, a -> a.id }) { idx, account ->
+                val accent = CategoryColors[account.colorIndex % CategoryColors.size]
+                val isSelected = selectedAccountId == account.id
                 FilterChip(
-                    selected = selectedAccountId == account.id,
+                    selected = isSelected,
                     onClick  = {
                         onAccountSelected(account.id)
                         scope.launch { pagerState.animateScrollToPage(idx + 1) }
                     },
-                    label = { Text(account.name) }
+                    shape = CircleShape,
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) MaterialTheme.colorScheme.onPrimary else accent)
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor     = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    label = {
+                        Text(
+                            account.name,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
+                        )
+                    }
                 )
             }
             item {
-                AssistChip(onClick = onAddAccount, label = { Text("+ New") })
+                AssistChip(
+                    onClick = onAddAccount,
+                    shape   = CircleShape,
+                    label   = { Text("+ New", style = MaterialTheme.typography.labelLarge) }
+                )
             }
         }
 
-        // Card pager — contentPadding peek shows adjacent cards
+        // Hero card pager with smooth parallax
         HorizontalPager(
             state          = pagerState,
             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -497,15 +835,15 @@ private fun AccountCarousel(
             modifier       = Modifier.fillMaxWidth()
         ) { page ->
             val account = pages.getOrNull(page)
+            val accentColor = account?.let { CategoryColors[it.colorIndex % CategoryColors.size] }
             val brush   = if (account == null) allAccountsBrush
-                          else accountBrush(CategoryColors[account.colorIndex % CategoryColors.size])
+                          else accountBrush(accentColor!!)
 
-            // Parallax: adjacent cards scale down and fade slightly
             val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
                 .let { if (it < 0) -it else it }
                 .coerceIn(0f, 1f)
-            val cardScale  = 1f - pageOffset * 0.06f
-            val cardAlpha  = 1f - pageOffset * 0.45f
+            val cardScale  = 1f - pageOffset * 0.05f
+            val cardAlpha  = 1f - pageOffset * 0.40f
 
             SummaryCard(
                 dailyExpenses         = dailyExpenses,
@@ -524,7 +862,9 @@ private fun AccountCarousel(
                 totalOwedToMe         = totalOwedToMe,
                 totalIOwe             = totalIOwe,
                 brush                 = brush,
-                modifier        = Modifier
+                accountLabel          = account?.name ?: "All Accounts",
+                accountDotColor       = accentColor,
+                modifier              = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
                         scaleX = cardScale
@@ -534,31 +874,34 @@ private fun AccountCarousel(
             )
         }
 
-        // Animated pill-dot indicator
-        Row(
-            modifier              = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment     = Alignment.CenterVertically
-        ) {
-            pages.forEachIndexed { idx, _ ->
-                val selected = pagerState.currentPage == idx
-                val width by animateDpAsState(
-                    targetValue   = if (selected) 20.dp else 6.dp,
-                    animationSpec = tween(300),
-                    label         = "dot_w_$idx"
-                )
-                val color by animateColorAsState(
-                    targetValue   = if (selected) Color(0xFF1977D2) else Color(0xFFBBDEFB),
-                    animationSpec = tween(300),
-                    label         = "dot_c_$idx"
-                )
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 3.dp)
-                        .size(width = width, height = 6.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                )
+        // Theme-aware animated pill-dot indicator
+        if (pages.size > 1) {
+            Row(
+                modifier              = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment     = Alignment.CenterVertically
+            ) {
+                pages.forEachIndexed { idx, _ ->
+                    val selected = pagerState.currentPage == idx
+                    val width by animateDpAsState(
+                        targetValue   = if (selected) 22.dp else 6.dp,
+                        animationSpec = tween(280),
+                        label         = "dot_w_$idx"
+                    )
+                    val color by animateColorAsState(
+                        targetValue   = if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outlineVariant,
+                        animationSpec = tween(280),
+                        label         = "dot_c_$idx"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(width = width, height = 6.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                    )
+                }
             }
         }
     }
@@ -722,8 +1065,11 @@ private fun AddTransactionSheet(
                     SegmentedButton(
                         selected = type == t,
                         onClick  = { type = t },
-                        shape    = SegmentedButtonDefaults.itemShape(i, TransactionType.entries.size,
-                            RoundedCornerShape(12.dp)),
+                        shape    = SegmentedButtonDefaults.itemShape(
+                            i,
+                            TransactionType.entries.size,
+                            RoundedCornerShape(12.dp)
+                        ),
                         label    = { Text(t.name.lowercase().replaceFirstChar { it.uppercase() }) }
                     )
                 }
@@ -767,11 +1113,10 @@ private fun AddTransactionSheet(
                 Text("Account", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     accounts.forEach { account ->
-                        val accentColor = CategoryColors.getOrElse(account.colorIndex) { CategoryColors.first() }
                         FilterChip(
-                            selected    = accountId == account.id,
-                            onClick     = { accountId = account.id },
-                            label       = { Text(account.name) }
+                            selected = accountId == account.id,
+                            onClick  = { accountId = account.id },
+                            label    = { Text(account.name) }
                         )
                     }
                 }
@@ -790,7 +1135,7 @@ private fun AddTransactionSheet(
                     }
                 },
                 shape         = RoundedCornerShape(12.dp),
-                modifier = Modifier
+                modifier      = Modifier
                     .fillMaxWidth()
                     .clickable { showDatePicker = true }
             )
@@ -987,7 +1332,7 @@ private fun TransactionDetailSheet(
                         Icon(Icons.Default.CalendarToday, contentDescription = "Pick date")
                     }
                 },
-                modifier = Modifier
+                modifier      = Modifier
                     .fillMaxWidth()
                     .clickable { showDatePicker = true }
             )
