@@ -147,13 +147,13 @@ private fun formatMoney(amount: Double, currency: String): String {
         "$currency $rounded"
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     onNavigateToSettings: () -> Unit = {},
+    onNavigateToTransactions: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
-) {
+){
     val uiState        by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val screenAlpha    = remember { Animatable(0f) }
