@@ -1,49 +1,34 @@
 package com.phi.nance.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,267 +38,273 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.phi.nance.domain.model.Account
-import com.phi.nance.ui.theme.CarbonAccent
-import com.phi.nance.ui.theme.CardBlack
-import com.phi.nance.ui.theme.CategoryColors
-import com.phi.nance.ui.theme.PhiBlueAccent
+import com.phi.nance.domain.model.Category
+import com.phi.nance.domain.model.Transaction
+import com.phi.nance.domain.model.TransactionType
+import com.phi.nance.ui.components.ledger.sketchCard
+import com.phi.nance.ui.screens.home.formatSignedMoney
+import com.phi.nance.ui.screens.home.signedAmount
+import com.phi.nance.ui.theme.Ledger
 
+private const val INCOME_TAG = "income"
+
+/**
+ * One-line entry such as "Coffee 120 #food". While typing it shows what will be saved and
+ * offers the tags, so the syntax does not have to be remembered.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuickEntryBar(
     value: String,
     onValueChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    currency: String,
+    onAddTransaction: () -> Unit,
     modifier: Modifier = Modifier,
+    preview: Transaction? = null,
     error: String? = null,
     isSaving: Boolean = false,
     accounts: List<Account> = emptyList(),
     selectedAccountId: Long = 0L,
-    onAccountSelected: (Long) -> Unit = {},
-    onAddTransaction: (() -> Unit)? = null
+    onAccountSelected: (Long) -> Unit = {}
 ) {
+    val colors  = Ledger.colors
     val hasText = value.isNotBlank()
-    val canSubmit = hasText && !isSaving
-    val isImeVisible = WindowInsets.isImeVisible
+    var accountMenuOpen by remember { mutableStateOf(false) }
+    // Opening the menu can hide the keyboard, so it must not hide the helpers with it
+    val showHelpers = WindowInsets.isImeVisible || accountMenuOpen || hasText
 
-    // Lifted here so AnimatedVisibility stays open while the dropdown is shown
-    // even after tapping the pill collapses the keyboard.
-    var dropdownExpanded by remember { mutableStateOf(false) }
-
-    val borderColor = when {
-        error != null -> MaterialTheme.colorScheme.error
-        hasText       -> CarbonAccent
-        else          -> MaterialTheme.colorScheme.outlineVariant
-    }
-
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-        AnimatedVisibility(
-            visible  = (isImeVisible || dropdownExpanded) && accounts.isNotEmpty(),
-            enter    = fadeIn(tween(200)) + slideInVertically(tween(220)) { it },
-            exit     = fadeOut(tween(150)) + slideOutVertically(tween(170)) { it },
-            modifier = Modifier
-                .align(Alignment.End)
-                .padding(bottom = 8.dp)
-        ) {
-            AccountPickerPill(
-                accounts          = accounts,
-                selectedAccountId = selectedAccountId,
-                expanded          = dropdownExpanded,
-                onExpandedChange  = { dropdownExpanded = it },
-                onAccountSelected = { id ->
-                    onAccountSelected(id)
-                    dropdownExpanded = false
+    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        AnimatedVisibility(visible = showHelpers) {
+            Column {
+                EntryStatus(preview, error, currency)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TagRow(
+                        onTag    = { tag -> onValueChange(withTag(value, tag)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (accounts.isNotEmpty()) {
+                        AccountMenu(
+                            accounts          = accounts,
+                            selectedAccountId = selectedAccountId,
+                            expanded          = accountMenuOpen,
+                            onExpandedChange  = { accountMenuOpen = it },
+                            onAccountSelected = onAccountSelected
+                        )
+                    }
                 }
-            )
+            }
         }
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .border(1.dp, borderColor, CircleShape)
-                .padding(start = 24.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            BasicTextField(
+            EntryField(
                 value         = value,
                 onValueChange = onValueChange,
-                singleLine    = true,
-                modifier      = Modifier.weight(1f),
-                textStyle     = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                cursorBrush   = SolidColor(CarbonAccent),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    keyboardType = KeyboardType.Text,
-                    imeAction    = ImeAction.Send
-                ),
-                keyboardActions = KeyboardActions(onSend = { onSubmit() }),
-                decorationBox  = { innerTextField ->
-                    if (value.isEmpty()) {
-                        Text(
-                            "Coffee 120 #food",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.6f)
-                        )
-                    }
-                    innerTextField()
-                }
+                onSubmit      = onSubmit,
+                isError       = error != null,
+                modifier      = Modifier.weight(1f)
             )
-
-            Spacer(Modifier.width(8.dp))
-
-            IconButton(
-                onClick  = onSubmit,
-                enabled  = canSubmit,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(
-                        if (canSubmit) Brush.horizontalGradient(listOf(PhiBlueAccent, CarbonAccent))
-                        else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
-                    )
-            ) {
-                Icon(
-                    Icons.Default.ArrowForward,
-                    contentDescription = "Add",
-                    tint = if (canSubmit) Color.White
-                    else  MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                )
+            // One button: send what is typed, or open the full form when nothing is
+            if (hasText) {
+                SquareButton(Icons.AutoMirrored.Filled.ArrowForward, "Save entry", onSubmit, enabled = !isSaving)
+            } else {
+                SquareButton(Icons.Default.Add, "Add transaction with details", onAddTransaction)
             }
         }
-
-        if (error != null) {
-            Text(
-                text     = error,
-                style    = MaterialTheme.typography.labelSmall,
-                color    = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 20.dp, top = 4.dp)
-            )
-        }
-        }  // closes Column
-
-        AnimatedVisibility(
-            visible = !isImeVisible && onAddTransaction != null,
-            enter   = fadeIn(tween(200)) + expandHorizontally(tween(220)),
-            exit    = fadeOut(tween(150)) + shrinkHorizontally(tween(170))
-        ) {
-            IconButton(
-                onClick  = { onAddTransaction?.invoke() },
-                modifier = Modifier
-                    .padding(start = 10.dp)
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(PhiBlueAccent, CarbonAccent)))
-            ) {
-                Icon(
-                    imageVector        = Icons.Default.Add,
-                    contentDescription = "Add Transaction",
-                    tint               = Color.White
-                )
-            }
-        }
-    }  // closes Row
+    }
 }
 
 @Composable
-private fun AccountPickerPill(
+private fun EntryField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    isError: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = Ledger.colors
+    val style  = MaterialTheme.typography.bodyLarge
+
+    // [value] comes back a moment after it is typed. Until then the field keeps its own text, or
+    // fast typing would lose letters. Other changes (a tag, clearing) move the cursor to the end.
+    var field by remember { mutableStateOf(TextFieldValue(value)) }
+    var awaiting by remember { mutableStateOf<String?>(null) }
+    if (value == awaiting) awaiting = null
+    if (awaiting == null && field.text != value) field = TextFieldValue(value, TextRange(value.length))
+
+    BasicTextField(
+        value           = field,
+        onValueChange   = {
+            if (it.text != field.text) awaiting = it.text
+            field = it
+            onValueChange(it.text)
+        },
+        singleLine      = true,
+        textStyle       = style.copy(color = colors.ink),
+        cursorBrush     = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            keyboardType   = KeyboardType.Text,
+            imeAction      = ImeAction.Send
+        ),
+        keyboardActions = KeyboardActions(onSend = { onSubmit() }),
+        modifier        = modifier.semantics { contentDescription = "Quick entry" },
+        decorationBox   = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 56.dp)
+                    .sketchCard(
+                        fill   = colors.sheet,
+                        stroke = if (isError) colors.danger else colors.ink,
+                        corner = 16.dp,
+                        seed   = 31
+                    )
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text("Coffee 120 #food", style = style, color = colors.inkMuted)
+                }
+                innerTextField()
+            }
+        }
+    )
+}
+
+@Composable
+private fun SquareButton(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    val colors = Ledger.colors
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (enabled) colors.accent else colors.inkMuted)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = colors.onAccent)
+    }
+}
+
+/** The error if there is one, otherwise how the text will be saved. */
+@Composable
+private fun EntryStatus(preview: Transaction?, error: String?, currency: String) {
+    val text = when {
+        error != null   -> error
+        preview != null -> listOf(
+            formatSignedMoney(preview.signedAmount, currency),
+            preview.title,
+            if (preview.type == TransactionType.INCOME) "Income" else Category.fromSlug(preview.category).label
+        ).joinToString(" · ")
+        else            -> "Type a name and an amount"
+    }
+    Text(
+        text     = text,
+        style    = MaterialTheme.typography.bodyMedium,
+        color    = if (error != null) Ledger.colors.danger else Ledger.colors.ink,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+            .semantics { if (error != null) liveRegion = LiveRegionMode.Polite }
+    )
+}
+
+@Composable
+private fun TagRow(onTag: (String) -> Unit, modifier: Modifier = Modifier) {
+    val colors = Ledger.colors
+    val tags   = remember { Category.all.map { it.name.lowercase() } + INCOME_TAG }
+    LazyRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(tags) { tag ->
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = { onTag(tag) }),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text     = "#$tag",
+                    style    = MaterialTheme.typography.bodyMedium,
+                    color    = colors.ink,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.highlight)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Puts [tag] at the end of [text], replacing a tag that is already there. */
+internal fun withTag(text: String, tag: String): String {
+    val words = text.split(" ").filter { it.isNotBlank() && !it.startsWith("#") }
+    return (words + "#$tag").joinToString(" ")
+}
+
+@Composable
+private fun AccountMenu(
     accounts: List<Account>,
     selectedAccountId: Long,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    onAccountSelected: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    onAccountSelected: (Long) -> Unit
 ) {
-    val selected = accounts.find { it.id == selectedAccountId } ?: accounts.firstOrNull()
+    val colors   = Ledger.colors
+    val selected = accounts.find { it.id == selectedAccountId } ?: accounts.first()
 
-    // 180f = ▲ (closed, list will appear above) → 0f = ▼ (open)
-    val chevronAngle by animateFloatAsState(
-        targetValue   = if (expanded) 0f else 180f,
-        animationSpec = tween(220),
-        label         = "chevron"
-    )
-
-    // width(IntrinsicSize.Min) triggers a two-pass measurement:
-    // Compose first queries each child's minimum intrinsic width (their natural content
-    // width), takes the maximum, and uses that as the column's exact width. Children
-    // measured with that exact width can no longer silently expand to screen width.
-    Column(
-        modifier            = modifier.width(IntrinsicSize.Max),
-        horizontalAlignment = Alignment.End
-    ) {
-        // Dropdown card — above the pill, in-tree so it survives keyboard dismissal
-        AnimatedVisibility(
-            visible = expanded,
-            enter   = fadeIn(tween(150)) + slideInVertically(tween(190)) { it / 2 },
-            exit    = fadeOut(tween(120)) + slideOutVertically(tween(150)) { it / 2 }
+    Box(Modifier.padding(start = 8.dp)) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.DropdownList, onClickLabel = "Choose account") { onExpandedChange(true) }
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            ElevatedCard(
-                shape     = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp),
-            ) {
-                accounts.forEachIndexed { index, account ->
-                    val accent     = CategoryColors.getOrElse(account.colorIndex) { CategoryColors.first() }
-                    val isSelected = account.id == selectedAccountId
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()  // fills the IntrinsicSize.Min width, not screen width
-                            .clickable { onAccountSelected(account.id) }
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                else Color.Transparent
-                            )
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
-                        verticalAlignment     = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(accent)
-                        )
-                        Text(
-                            text     = account.name,
-                            style    = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (isSelected) {
-                            Icon(
-                                imageVector        = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier           = Modifier.size(14.dp),
-                                tint               = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    if (index < accounts.lastIndex) {
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 10.dp))
-                    }
-                }
-            }
+            Text(
+                text  = selected.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.accent,
+                maxLines = 1
+            )
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = colors.accent)
         }
-
-        // Pill button — toggles the card
-        Surface(
-            onClick         = { onExpandedChange(!expanded) },
-            shape           = CircleShape,
-            border          = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            color           = CardBlack,
-            shadowElevation = 2.dp,
-            tonalElevation  = 0.dp
+        DropdownMenu(
+            expanded         = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            containerColor   = colors.sheet
         ) {
-            Row(
-                modifier              = Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment     = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    text  = selected?.name ?: "Account",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Icon(
-                    imageVector        = Icons.Default.ArrowDropDown,
-                    contentDescription = null,
-                    tint               = MaterialTheme.colorScheme.primary,
-                    modifier           = Modifier
-                        .size(14.dp)
-                        .graphicsLayer { rotationZ = chevronAngle }
+            accounts.forEach { account ->
+                DropdownMenuItem(
+                    text         = { Text(account.name) },
+                    trailingIcon = if (account.id == selected.id) {
+                        { Icon(Icons.Default.Check, contentDescription = "Selected") }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        onAccountSelected(account.id)
+                        onExpandedChange(false)
+                    }
                 )
             }
         }

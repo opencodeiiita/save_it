@@ -171,8 +171,10 @@ fun NavGraph() {
                 }
                 composable<Screen.Home> {
                     HomeScreen(
-                        onNavigateToSettings = { navController.navigate(Screen.Settings) },
-                        onNavigateToTransactions = { navController.navigate(Screen.Transactions) }
+                        onNavigateToSettings     = { navController.navigate(Screen.Settings) },
+                        onNavigateToTransactions = { navController.navigate(Screen.Transactions) },
+                        onNavigateToAnalytics    = { navController.navigate(Screen.Analytics) },
+                        onNavigateToFriends      = { navController.navigate(Screen.Friends) }
                     )
                 }
                 composable<Screen.Transactions>   {

@@ -16,6 +16,7 @@ import com.phi.nance.domain.usecase.UpdateTransactionUseCase
 import com.phi.nance.domain.usecase.GetAccountsUseCase
 import com.phi.nance.domain.usecase.GetFriendsUseCase
 import com.phi.nance.domain.usecase.GetTransactionsUseCase
+import com.phi.nance.domain.usecase.ParseQuickEntryUseCase
 import com.phi.nance.domain.usecase.SubmitQuickEntryUseCase
 import com.phi.nance.ui.util.formatAmount
 import com.phi.nance.ui.util.formatDayHeader
@@ -43,11 +44,15 @@ data class HomeUiState(
     val globalMonthlyExpenses: Double = 0.0,
     val globalYearlyExpenses: Double  = 0.0,
     val yearlyIncome: Double     = 0.0,
+    val balance: Double          = 0.0,
+    val lastSevenDays: List<DaySpending> = emptyList(),
     val totalOwedToMe: Double    = 0.0,
     val totalIOwe: Double        = 0.0,
     val preferences: UserPreferences = UserPreferences(),
     val quickEntryText: String      = "",
     val quickEntryError: String?    = null,
+    /** What the current quick-entry text would be saved as, or null while it can't be saved. */
+    val quickEntryPreview: Transaction? = null,
     val quickEntryAccountId: Long   = 0L,
     val isSavingQuickEntry: Boolean = false,
     val snackbarMessage: String?    = null,
@@ -59,6 +64,7 @@ class HomeViewModel(
     private val getTransactions: GetTransactionsUseCase,
     private val addTransaction: AddTransactionUseCase,
     private val submitQuickEntryUseCase: SubmitQuickEntryUseCase,
+    private val parseQuickEntry: ParseQuickEntryUseCase,
     private val preferencesDataStore: PreferencesDataStore,
     private val getFriends: GetFriendsUseCase,
     private val getAccounts: GetAccountsUseCase,
@@ -170,11 +176,14 @@ class HomeViewModel(
             globalDailyExpenses   = globalDailyExpenses,
             globalMonthlyExpenses = globalMonthlyExpenses,
             globalYearlyExpenses  = globalYearlyExpenses,
+            balance            = balanceOf(accounts, selectedAccountId, filtered),
+            lastSevenDays      = lastSevenDays(filtered, now),
             totalOwedToMe      = owedToMe,
             totalIOwe          = iOwe,
             preferences        = prefs,
             quickEntryText      = quickEntry.text,
             quickEntryError     = quickEntry.error,
+            quickEntryPreview   = (parseQuickEntry(quickEntry.text) as? ParseQuickEntryUseCase.Result.Success)?.transaction,
             quickEntryAccountId = quickEntryAccountId,
             isSavingQuickEntry  = quickEntry.isSaving,
             snackbarMessage     = quickEntry.snackbar,
