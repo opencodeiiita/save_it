@@ -166,8 +166,13 @@ fun HomeScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text("Save.it", style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold)
+                        Column {
+                            Text("Save.it", style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold)
+                            Text(formatDate(System.currentTimeMillis(), DatePattern.FULL_WEEKDAY_DAY_MONTH,
+                                LocalLocale.current.platformLocale), style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     },
                     actions = {
                         IconButton(onClick = onNavigateToTransactions) {
@@ -198,13 +203,8 @@ fun HomeScreen(
                     .padding(innerPadding)
                     .fillMaxWidth().wrapContentWidth()
                     .widthIn(max = 752.dp).fillMaxSize(),
-                contentPadding      = PaddingValues(vertical = 8.dp),
+                contentPadding      = PaddingValues(bottom = 8.dp),
             ) {
-                item {
-                    Text(formatDate(System.currentTimeMillis(), DatePattern.FULL_WEEKDAY_DAY_MONTH,
-                        LocalLocale.current.platformLocale), modifier = Modifier.padding(horizontal = 20.dp),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 // Account carousel — chips + pager + dot indicator
                 item {
                     AccountCarousel(
@@ -444,7 +444,7 @@ private fun AccountCarousel(
                 onPeriodChange = { period = it },
                 summary = state.summaryFor(period),
                 currency = state.preferences.currency,
-                accountName           = account?.name ?: "All accounts",
+                accountName = account?.name,
                 modifier        = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {

@@ -12,7 +12,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +37,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -53,6 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -97,7 +100,7 @@ fun QuickEntryBar(
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
         AnimatedVisibility(
-            visible  = (isImeVisible || dropdownExpanded) && accounts.isNotEmpty(),
+            visible  = (isImeVisible || hasText || dropdownExpanded) && accounts.isNotEmpty(),
             enter    = fadeIn(tween(200)) + slideInVertically(tween(220)) { it },
             exit     = fadeOut(tween(150)) + slideOutVertically(tween(170)) { it },
             modifier = Modifier
@@ -119,18 +122,20 @@ fun QuickEntryBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp)
+                .heightIn(min = 56.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .border(1.dp, borderColor, CircleShape)
-                .padding(start = 24.dp, end = 8.dp),
+                .padding(start = 18.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BasicTextField(
                 value         = value,
                 onValueChange = onValueChange,
                 singleLine    = true,
-                modifier      = Modifier.weight(1f).semantics { contentDescription = "Quick entry" },
+                modifier      = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                    contentDescription = "Quick entry, description and amount"
+                },
                 textStyle     = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface
                 ),
@@ -140,37 +145,35 @@ fun QuickEntryBar(
                     keyboardType = KeyboardType.Text,
                     imeAction    = ImeAction.Send
                 ),
-                keyboardActions = KeyboardActions(onSend = { onSubmit() }),
+                keyboardActions = KeyboardActions(onSend = { if (canSubmit) onSubmit() }),
                 decorationBox  = { innerTextField ->
-                    if (value.isEmpty()) {
-                        Text(
-                            "e.g. Coffee 120",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) {
+                            Text(
+                                "e.g. Coffee 120",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        innerTextField()
                     }
-                    innerTextField()
                 }
             )
 
             Spacer(Modifier.width(8.dp))
 
-            IconButton(
-                onClick  = onSubmit,
-                enabled  = canSubmit,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(
-                        if (canSubmit) Brush.horizontalGradient(listOf(Color(0xFF1556BB), Color(0xFF0C418F)))
-                        else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+            if (hasText) {
+                IconButton(
+                    onClick = onSubmit,
+                    enabled = canSubmit,
+                    modifier = Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
+                ) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = if (isSaving) "Saving transaction" else "Save quick entry",
+                        tint = MaterialTheme.colorScheme.onPrimary
                     )
-            ) {
-                Icon(
-                    Icons.Default.ArrowForward,
-                    contentDescription = "Add",
-                    tint = if (canSubmit) Color.White
-                    else  MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                )
+                }
             }
         }
 
@@ -180,6 +183,7 @@ fun QuickEntryBar(
                 style    = MaterialTheme.typography.labelSmall,
                 color    = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 20.dp, top = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
             )
         }
         }  // closes Column
@@ -199,7 +203,7 @@ fun QuickEntryBar(
             ) {
                 Icon(
                     imageVector        = Icons.Default.Add,
-                    contentDescription = "Add Transaction",
+                    contentDescription = "Open transaction form",
                     tint               = Color.White
                 )
             }
@@ -225,10 +229,6 @@ private fun AccountPickerPill(
         label         = "chevron"
     )
 
-    // width(IntrinsicSize.Min) triggers a two-pass measurement:
-    // Compose first queries each child's minimum intrinsic width (their natural content
-    // width), takes the maximum, and uses that as the column's exact width. Children
-    // measured with that exact width can no longer silently expand to screen width.
     Column(
         modifier            = modifier.width(IntrinsicSize.Max),
         horizontalAlignment = Alignment.End
@@ -240,17 +240,18 @@ private fun AccountPickerPill(
             exit    = fadeOut(tween(120)) + slideOutVertically(tween(150)) { it / 2 }
         ) {
             ElevatedCard(
+                modifier  = Modifier.heightIn(max = 168.dp).verticalScroll(rememberScrollState()),
                 shape     = RoundedCornerShape(16.dp),
                 elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp),
             ) {
                 accounts.forEachIndexed { index, account ->
                     val accent     = CategoryColors.getOrElse(account.colorIndex) { CategoryColors.first() }
-                    val isSelected = account.id == selectedAccountId
+                    val isSelected = account.id == selected?.id
 
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()  // fills the IntrinsicSize.Min width, not screen width
-                            .clickable { onAccountSelected(account.id) }
+                            .fillMaxWidth().heightIn(min = 48.dp)
+                            .selectable(selected = isSelected) { onAccountSelected(account.id) }
                             .background(
                                 if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
                                 else Color.Transparent

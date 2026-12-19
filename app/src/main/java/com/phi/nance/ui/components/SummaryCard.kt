@@ -12,7 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,7 +43,7 @@ internal fun SummaryCard(
     onPeriodChange: (FlowPeriod) -> Unit,
     summary: FlowSummary,
     currency: String,
-    accountName: String,
+    accountName: String?,
     modifier: Modifier = Modifier
 ) {
     val (income, spent, limit, used) = summary
@@ -53,13 +54,18 @@ internal fun SummaryCard(
     Column(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Box(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(blue, navy)))) {
             Canvas(Modifier.matchParentSize()) {
-                val origin = Offset(size.width * 1.04f, size.height * 0.44f)
-                repeat(12) { i ->
-                    drawCircle(Color.White.copy(alpha = 0.09f), (26 + i * 9).dp.toPx(),
-                        center = origin, style = Stroke(1.dp.toPx()))
+                val w = size.width
+                val h = size.height
+                val wave = Path()
+                repeat(9) { i ->
+                    wave.reset()
+                    wave.moveTo(w * .36f, h + i * 9.dp.toPx())
+                    wave.cubicTo(w * .64f, h * .10f, w * .78f, h * (.98f - i * .065f),
+                        w, h * (.49f - i * .046f))
+                    drawPath(wave, Color(0xFF82DEFF).copy(alpha = .18f), style = Stroke(1.dp.toPx()))
                 }
             }
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth().selectableGroup()
                     .background(Color.Black.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
                     .padding(3.dp)) {
@@ -77,7 +83,7 @@ internal fun SummaryCard(
                     }
                 }
                 Column(Modifier.semantics(mergeDescendants = true) {}) {
-                    Text("Net flow  \u00b7  $accountName", color = Color(0xFFDDEBFF),
+                    Text("Net flow · ${accountName ?: "All accounts"}", color = Color(0xFFDDEBFF),
                         style = MaterialTheme.typography.labelLarge)
                     Text(formatMoney(income - spent, currency), color = Color.White,
                         style = MaterialTheme.typography.headlineLarge.copy(
@@ -85,8 +91,15 @@ internal fun SummaryCard(
                             fontFeatureSettings = "tnum"))
                 }
                 val peak = maxOf(income, spent)
-                FlowLine("Income", income, peak, currency, Color(0xFF78EAD0))
-                FlowLine("Spent", spent, peak, currency, Color(0xFFFFC69B))
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val stack = maxWidth / LocalDensity.current.fontScale < 200.dp
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        maxItemsInEachRow = if (stack) 1 else 2) {
+                        FlowLine("Income", income, peak, currency, Color(0xFF78EAD0), Modifier.weight(1f))
+                        FlowLine("Spent", spent, peak, currency, Color(0xFFFFC69B), Modifier.weight(1f))
+                    }
+                }
             }
         }
         if (limit > 0.0) {
@@ -94,35 +107,40 @@ internal fun SummaryCard(
             val colors = MaterialTheme.colorScheme
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("All accounts \u00b7 " + period.limitLabel + " limit " + formatMoney(limit, currency),
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    val status = if (remaining < 0) " over limit" else " left"
+                    Text(formatMoney(abs(remaining), currency) + status,
+                        modifier = Modifier.padding(end = 8.dp),
+                        color = if (remaining < 0) colors.error else colors.onSurface,
+                        style = MaterialTheme.typography.titleSmall)
+                    Text(period.limitLabel + " cap · " + formatMoney(limit, currency),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
                 LinearProgressIndicator(
                     progress = { (used / limit).coerceIn(0.0, 1.0).toFloat() },
                     modifier = Modifier.fillMaxWidth(),
                     color = if (remaining < 0) colors.error else colors.primary
                 )
-                val status = if (remaining < 0) " over limit" else " left"
-                Text(formatMoney(abs(remaining), currency) + status,
-                    color = if (remaining < 0) colors.error else colors.onSurface,
-                    style = MaterialTheme.typography.titleSmall)
+                if (accountName != null) {
+                    Text("Limit shared by all accounts", color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun FlowLine(label: String, amount: Double, peak: Double, currency: String, tint: Color) {
+private fun FlowLine(label: String, amount: Double, peak: Double, currency: String, tint: Color, modifier: Modifier) {
     val fraction by animateFloatAsState(
         targetValue = if (peak > 0) (amount / peak).coerceIn(0.0, 1.0).toFloat() else 0f,
         label = label
     )
-    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium)
-            Text(formatMoney(amount, currency), modifier = Modifier.weight(1f).padding(start = 8.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.End, color = Color.White,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
-        }
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Text(label, color = tint, style = MaterialTheme.typography.labelMedium)
+        Text(formatMoney(amount, currency), color = Color.White,
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+        Spacer(Modifier.height(4.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
             .background(Color.White.copy(alpha = 0.18f))) {
             Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()

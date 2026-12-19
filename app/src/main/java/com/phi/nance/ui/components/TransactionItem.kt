@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.phi.nance.domain.model.Category
@@ -42,7 +42,7 @@ fun TransactionItem(
     transaction: Transaction,
     currency: String,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
+    onClick: (() -> Unit)? = null
 ) {
     val category     = Category.fromSlug(transaction.category)
     val isExpense    = transaction.type == TransactionType.EXPENSE
@@ -55,20 +55,25 @@ fun TransactionItem(
     val amountPrefix = if (isExpense) "−" else "+"
     val timeStr      = formatDate(transaction.timestamp, DatePattern.TIME)
 
+    val editAction = if (onClick != null) {
+        Modifier.clickable(onClickLabel = "Edit transaction", onClick = onClick)
+    } else Modifier
+
     BoxWithConstraints(
         modifier          = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable { onClick() }
-            .padding(14.dp)
+            .then(editAction)
+            .padding(horizontal = 14.dp, vertical = if (onClick != null) 9.dp else 14.dp)
     ) {
         val stacked = maxWidth / LocalDensity.current.fontScale < 250.dp
         val amountWidth = maxWidth * 0.46f
         val amount: @Composable (Modifier) -> Unit = { layout ->
             Text(
                 text = amountPrefix + formatMoney(transaction.amount, currency),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                textAlign = if (stacked) TextAlign.Start else TextAlign.End,
                 fontWeight = FontWeight.SemiBold,
                 color = amountColor,
                 modifier = layout
@@ -84,10 +89,9 @@ fun TransactionItem(
 
             Spacer(Modifier.width(10.dp))
 
-            // Title + subtitle
             Column(
                 modifier            = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(if (onClick != null) 0.dp else 4.dp)
             ) {
                 Text(
                     text       = transaction.title,
@@ -96,7 +100,6 @@ fun TransactionItem(
                     maxLines   = 2,
                     overflow   = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
                     text  = "${category.label} · $timeStr",
                     style = MaterialTheme.typography.bodySmall,
