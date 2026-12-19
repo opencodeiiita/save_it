@@ -39,20 +39,16 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -65,17 +61,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.wrapContentWidth
+import com.phi.nance.ui.components.FlowPeriod
+import com.phi.nance.ui.components.FlowSummary
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
@@ -93,13 +91,9 @@ import com.phi.nance.ui.components.QuickEntryBar
 import com.phi.nance.ui.components.SummaryCard
 import com.phi.nance.ui.components.TransactionItem
 import com.phi.nance.ui.theme.CategoryColors
-import com.phi.nance.ui.theme.PhiBlue
-import com.phi.nance.ui.theme.PhiBlueAccent
-import com.phi.nance.ui.theme.PhiShimmer
 import com.phi.nance.ui.util.DatePattern
 import com.phi.nance.ui.util.formatAmountForInput
 import com.phi.nance.ui.util.formatDate
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import com.phi.nance.domain.model.Category
 import com.phi.nance.domain.model.Recurrence
@@ -121,24 +115,6 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.Alignment
-
-// "All accounts" card gradient — premium deep-blue diagonal
-private val allAccountsBrush = Brush.linearGradient(
-    colors = listOf(Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1E88E5)),
-    start  = Offset(0f, 0f),
-    end    = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
-)
-
-// Per-account gradient derived from the account's accent color
-private fun accountBrush(baseColor: Color): Brush {
-    val darker  = lerp(baseColor, Color.Black, 0.38f)
-    val lighter = lerp(baseColor, Color.White, 0.18f)
-    return Brush.linearGradient(
-        colors = listOf(darker, baseColor, lighter),
-        start  = Offset(0f, 0f),
-        end    = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
-    )
-}
 
 private val accountEmojis = listOf("💳", "🏦", "💰", "💵", "🏧", "🪙", "💎", "👜", "🎒", "🏠")
 
@@ -165,39 +141,33 @@ fun HomeScreen(
             .graphicsLayer { alpha = screenAlpha.value }
             .imePadding()
     ) {
-        // Ambient background gradient
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(300.dp)
-                .alpha(0.38f)
-                .background(
-                    Brush.verticalGradient(listOf(PhiShimmer, PhiBlueAccent, Color.Transparent))
-                )
-        )
-
         Scaffold(
             modifier            = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor      = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                    .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center) {
+                    QuickEntryBar(
+                        value             = uiState.quickEntryText,
+                        onValueChange     = viewModel::onQuickEntryChange,
+                        onSubmit          = viewModel::submitQuickEntry,
+                        error             = uiState.quickEntryError,
+                        isSaving          = uiState.isSavingQuickEntry,
+                        accounts          = uiState.accounts,
+                        selectedAccountId = uiState.quickEntryAccountId.takeIf { it > 0 } ?: uiState.selectedAccountId,
+                        onAccountSelected = viewModel::setQuickEntryAccount,
+                        onAddTransaction  = { showAddSheet = true },
+                        modifier          = Modifier.widthIn(max = 720.dp).fillMaxWidth()
+                    )
+                }
+            },
             topBar = {
-                MediumTopAppBar(
+                TopAppBar(
                     title = {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            val dateAlpha = 1f - (scrollBehavior.state.collapsedFraction * 2f).coerceIn(0f, 1f)
-                            Text(
-                                text     = formatDate(System.currentTimeMillis(), DatePattern.FULL_WEEKDAY_DAY_MONTH, LocalLocale.current.platformLocale),
-                                style    = MaterialTheme.typography.labelLarge,
-                                color    = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.graphicsLayer { alpha = dateAlpha }
-                            )
-                            Text(
-                                text  = "Save.it",
-                                style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontWeight = FontWeight.Normal
-                                )
-                            )
-                        }
+                        Text("Save.it", style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold)
                     },
                     actions = {
                         IconButton(onClick = onNavigateToTransactions) {
@@ -216,8 +186,8 @@ fun HomeScreen(
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor         = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
+                        containerColor         = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface
                     ),
                     scrollBehavior = scrollBehavior
                 )
@@ -225,32 +195,22 @@ fun HomeScreen(
         ) { innerPadding ->
             LazyColumn(
                 modifier            = Modifier
-                    .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding()),
-                contentPadding      = PaddingValues(vertical = 16.dp),
+                    .padding(innerPadding)
+                    .fillMaxWidth().wrapContentWidth()
+                    .widthIn(max = 752.dp).fillMaxSize(),
+                contentPadding      = PaddingValues(vertical = 8.dp),
             ) {
+                item {
+                    Text(formatDate(System.currentTimeMillis(), DatePattern.FULL_WEEKDAY_DAY_MONTH,
+                        LocalLocale.current.platformLocale), modifier = Modifier.padding(horizontal = 20.dp),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 // Account carousel — chips + pager + dot indicator
                 item {
                     AccountCarousel(
-                        accounts              = uiState.accounts,
-                        selectedAccountId     = uiState.selectedAccountId,
-                        onAccountSelected     = viewModel::selectAccount,
-                        onAddAccount          = { showAddAccount = true },
-                        dailyExpenses         = uiState.dailyExpenses,
-                        dailyIncome           = uiState.dailyIncome,
-                        monthlyExpenses       = uiState.monthlyExpenses,
-                        monthlyIncome         = uiState.monthlyIncome,
-                        yearlyExpenses        = uiState.yearlyExpenses,
-                        yearlyIncome          = uiState.yearlyIncome,
-                        currency              = uiState.preferences.currency,
-                        dailyCap              = uiState.preferences.dailyCap,
-                        monthlyCap            = uiState.preferences.monthlyCap,
-                        yearlyCap             = uiState.preferences.yearlyCap,
-                        globalDailyExpenses   = uiState.globalDailyExpenses,
-                        globalMonthlyExpenses = uiState.globalMonthlyExpenses,
-                        globalYearlyExpenses  = uiState.globalYearlyExpenses,
-                        totalOwedToMe         = uiState.totalOwedToMe,
-                        totalIOwe             = uiState.totalIOwe
+                        state = uiState,
+                        onAccountSelected = viewModel::selectAccount,
+                        onAddAccount = { showAddAccount = true }
                     )
                 }
 
@@ -260,15 +220,24 @@ fun HomeScreen(
                         EmptyTransactionsState()
                     }
                 } else if (!uiState.isLoading) {
-                    item { Spacer(Modifier.height(16.dp)) }
-                    uiState.transactionsByDate.forEach { (dateLabel, transactions) ->
+                    uiState.transactionsByDate.forEachIndexed { index, (dateLabel, transactions) ->
                         item(key = "header_$dateLabel") {
-                            Text(
-                                text     = dateLabel,
-                                style    = MaterialTheme.typography.bodyMedium,
-                                color    = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 6.dp)
-                            )
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(dateLabel, style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold)
+                                Text(transactions.size.toString(), style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer,
+                                        CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                Spacer(Modifier.weight(1f))
+                                if (index == 0) {
+                                    TextButton(onClick = onNavigateToTransactions) { Text("History") }
+                                }
+                            }
                         }
 
                         items(
@@ -316,7 +285,13 @@ fun HomeScreen(
                                 TransactionItem(
                                     transaction = tx,
                                     currency    = uiState.preferences.currency,
-                                    modifier    = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                    modifier    = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                        .semantics {
+                                            customActions = listOf(CustomAccessibilityAction("Delete transaction") {
+                                                txToDelete = tx
+                                                true
+                                            })
+                                        },
                                     onClick     = { txToEdit = tx }
                                 )
                             }
@@ -328,34 +303,7 @@ fun HomeScreen(
                     }
                 }
 
-                item { Spacer(Modifier.height(90.dp)) }
             }
-        }
-
-        // Pinned quick-entry bar
-        Box(
-            modifier         = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(0.96f)))
-                )
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 60.dp),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            QuickEntryBar(
-                value             = uiState.quickEntryText,
-                onValueChange     = viewModel::onQuickEntryChange,
-                onSubmit          = viewModel::submitQuickEntry,
-                error             = uiState.quickEntryError,
-                isSaving          = uiState.isSavingQuickEntry,
-                accounts          = uiState.accounts,
-                selectedAccountId = uiState.quickEntryAccountId,
-                onAccountSelected = viewModel::setQuickEntryAccount,
-                onAddTransaction  = { showAddSheet = true },
-                modifier          = Modifier.fillMaxWidth()
-            )
         }
     }
 
@@ -418,32 +366,26 @@ fun HomeScreen(
 
 // ── Account Carousel ──────────────────────────────────────────────────────────
 
+// The limit is shared by all accounts. Income and spending follow the selection.
+internal fun HomeUiState.summaryFor(period: FlowPeriod): FlowSummary = when (period) {
+    FlowPeriod.DAY -> FlowSummary(dailyIncome, dailyExpenses, preferences.dailyCap, globalDailyExpenses)
+    FlowPeriod.MONTH -> FlowSummary(monthlyIncome, monthlyExpenses, preferences.monthlyCap, globalMonthlyExpenses)
+    FlowPeriod.YEAR -> FlowSummary(yearlyIncome, yearlyExpenses, preferences.yearlyCap, globalYearlyExpenses)
+}
+
 @Composable
 private fun AccountCarousel(
-    accounts: List<Account>,
-    selectedAccountId: Long,
+    state: HomeUiState,
     onAccountSelected: (Long) -> Unit,
-    onAddAccount: () -> Unit,
-    dailyExpenses: Double,
-    dailyIncome: Double,
-    monthlyExpenses: Double,
-    monthlyIncome: Double,
-    yearlyExpenses: Double,
-    yearlyIncome: Double,
-    currency: String,
-    dailyCap: Double,
-    monthlyCap: Double,
-    yearlyCap: Double,
-    globalDailyExpenses: Double,
-    globalMonthlyExpenses: Double,
-    globalYearlyExpenses: Double,
-    totalOwedToMe: Double,
-    totalIOwe: Double
+    onAddAccount: () -> Unit
 ) {
+    val accounts = state.accounts
+    val selectedAccountId = state.selectedAccountId
     // null = "All" page; each account = its own page
     val pages: List<Account?> = remember(accounts) { listOf<Account?>(null) + accounts }
-    val pagerState = rememberPagerState(pageCount = { pages.size })
-    val scope      = rememberCoroutineScope()
+    val target = pages.indexOfFirst { (it?.id ?: 0L) == selectedAccountId }.coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = target, pageCount = { pages.size })
+    var period by rememberSaveable { mutableStateOf(FlowPeriod.DAY) }
 
     // Pager scroll → ViewModel
     LaunchedEffect(pagerState.settledPage) {
@@ -453,11 +395,10 @@ private fun AccountCarousel(
 
     // ViewModel selection → Pager scroll
     LaunchedEffect(selectedAccountId, pages) {
-        val target = pages.indexOfFirst { (it?.id ?: 0L) == selectedAccountId }.coerceAtLeast(0)
         if (pagerState.settledPage != target) pagerState.animateScrollToPage(target)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
         // Chip row
         LazyRow(
@@ -467,20 +408,14 @@ private fun AccountCarousel(
             item {
                 FilterChip(
                     selected = selectedAccountId == 0L,
-                    onClick  = {
-                        onAccountSelected(0L)
-                        scope.launch { pagerState.animateScrollToPage(0) }
-                    },
-                    label = { Text("All") }
+                    onClick = { onAccountSelected(0L) },
+                    label = { Text("All accounts") }
                 )
             }
-            itemsIndexed(accounts, key = { _, a -> a.id }) { idx, account ->
+            itemsIndexed(accounts, key = { _, a -> a.id }) { _, account ->
                 FilterChip(
                     selected = selectedAccountId == account.id,
-                    onClick  = {
-                        onAccountSelected(account.id)
-                        scope.launch { pagerState.animateScrollToPage(idx + 1) }
-                    },
+                    onClick = { onAccountSelected(account.id) },
                     label = { Text(account.name) }
                 )
             }
@@ -496,10 +431,7 @@ private fun AccountCarousel(
             pageSpacing    = 12.dp,
             modifier       = Modifier.fillMaxWidth()
         ) { page ->
-            val account = pages.getOrNull(page)
-            val brush   = if (account == null) allAccountsBrush
-                          else accountBrush(CategoryColors[account.colorIndex % CategoryColors.size])
-
+            val account = pages.getOrNull(target)
             // Parallax: adjacent cards scale down and fade slightly
             val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
                 .let { if (it < 0) -it else it }
@@ -508,22 +440,11 @@ private fun AccountCarousel(
             val cardAlpha  = 1f - pageOffset * 0.45f
 
             SummaryCard(
-                dailyExpenses         = dailyExpenses,
-                dailyIncome           = dailyIncome,
-                monthlyExpenses       = monthlyExpenses,
-                monthlyIncome         = monthlyIncome,
-                yearlyExpenses        = yearlyExpenses,
-                yearlyIncome          = yearlyIncome,
-                currency              = currency,
-                dailyCap              = dailyCap,
-                monthlyCap            = monthlyCap,
-                yearlyCap             = yearlyCap,
-                globalDailyExpenses   = globalDailyExpenses,
-                globalMonthlyExpenses = globalMonthlyExpenses,
-                globalYearlyExpenses  = globalYearlyExpenses,
-                totalOwedToMe         = totalOwedToMe,
-                totalIOwe             = totalIOwe,
-                brush                 = brush,
+                period = period,
+                onPeriodChange = { period = it },
+                summary = state.summaryFor(period),
+                currency = state.preferences.currency,
+                accountName           = account?.name ?: "All accounts",
                 modifier        = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
@@ -534,8 +455,7 @@ private fun AccountCarousel(
             )
         }
 
-        // Animated pill-dot indicator
-        Row(
+        if (pages.size in 2..8) Row(
             modifier              = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment     = Alignment.CenterVertically

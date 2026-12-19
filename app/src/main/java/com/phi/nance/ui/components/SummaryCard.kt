@@ -1,252 +1,132 @@
 package com.phi.nance.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOutQuart
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.phi.nance.ui.theme.GradientEnd
-import com.phi.nance.ui.theme.GradientStart
-import com.phi.nance.ui.theme.IncomeGreenDark
-import com.phi.nance.ui.theme.PhiShimmer
 import com.phi.nance.ui.util.formatMoney
+import kotlin.math.abs
 
-private enum class SummaryPeriod(val tab: String, val spentLabel: String) {
-    TODAY("Today", "spent today"),
-    MONTH("Month", "spent this month"),
-    YEAR ("Year",  "spent this year")
+internal enum class FlowPeriod(val title: String, val limitLabel: String) {
+    DAY("Today", "Daily"), MONTH("Month", "Monthly"), YEAR("Year", "Yearly")
+}
+
+internal data class FlowSummary(
+    val income: Double,
+    val spent: Double,
+    val limit: Double,
+    val globalSpent: Double
+)
+
+@Composable
+internal fun SummaryCard(
+    period: FlowPeriod,
+    onPeriodChange: (FlowPeriod) -> Unit,
+    summary: FlowSummary,
+    currency: String,
+    accountName: String,
+    modifier: Modifier = Modifier
+) {
+    val (income, spent, limit, used) = summary
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val blue = if (dark) Color(0xFF143B73) else Color(0xFF134FC0)
+    val navy = if (dark) Color(0xFF091D41) else Color(0xFF092761)
+    val shape = RoundedCornerShape(26.dp)
+    Column(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Box(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(blue, navy)))) {
+            Canvas(Modifier.matchParentSize()) {
+                val origin = Offset(size.width * 1.04f, size.height * 0.44f)
+                repeat(12) { i ->
+                    drawCircle(Color.White.copy(alpha = 0.09f), (26 + i * 9).dp.toPx(),
+                        center = origin, style = Stroke(1.dp.toPx()))
+                }
+            }
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth().selectableGroup()
+                    .background(Color.Black.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
+                    .padding(3.dp)) {
+                    FlowPeriod.entries.forEach { option ->
+                        val chosen = option == period
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(15.dp))
+                                .background(if (chosen) Color.White else Color.Transparent)
+                                .selectable(chosen, role = Role.Tab) { onPeriodChange(option) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(option.title, color = if (chosen) navy else Color.White,
+                                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                    Text("Net flow  \u00b7  $accountName", color = Color(0xFFDDEBFF),
+                        style = MaterialTheme.typography.labelLarge)
+                    Text(formatMoney(income - spent, currency), color = Color.White,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp,
+                            fontFeatureSettings = "tnum"))
+                }
+                val peak = maxOf(income, spent)
+                FlowLine("Income", income, peak, currency, Color(0xFF78EAD0))
+                FlowLine("Spent", spent, peak, currency, Color(0xFFFFC69B))
+            }
+        }
+        if (limit > 0.0) {
+            val remaining = limit - used
+            val colors = MaterialTheme.colorScheme
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("All accounts \u00b7 " + period.limitLabel + " limit " + formatMoney(limit, currency),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                LinearProgressIndicator(
+                    progress = { (used / limit).coerceIn(0.0, 1.0).toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (remaining < 0) colors.error else colors.primary
+                )
+                val status = if (remaining < 0) " over limit" else " left"
+                Text(formatMoney(abs(remaining), currency) + status,
+                    color = if (remaining < 0) colors.error else colors.onSurface,
+                    style = MaterialTheme.typography.titleSmall)
+            }
+        }
+    }
 }
 
 @Composable
-fun SummaryCard(
-    dailyExpenses: Double,
-    dailyIncome: Double,
-    monthlyExpenses: Double,
-    monthlyIncome: Double,
-    yearlyExpenses: Double,
-    yearlyIncome: Double,
-    currency: String,
-    dailyCap: Double              = 0.0,
-    monthlyCap: Double            = 0.0,
-    yearlyCap: Double             = 0.0,
-    globalDailyExpenses: Double   = 0.0,
-    globalMonthlyExpenses: Double = 0.0,
-    globalYearlyExpenses: Double  = 0.0,
-    totalOwedToMe: Double = 0.0,
-    totalIOwe: Double     = 0.0,
-    brush: Brush?         = null,
-    modifier: Modifier    = Modifier
-) {
-    var activePeriod by remember { mutableStateOf(SummaryPeriod.TODAY) }
-    var cardSize     by remember { mutableStateOf(IntSize.Zero) }
-
-    // ── Compute current period values ────────────────────────────────────────
-    val expense = when (activePeriod) {
-        SummaryPeriod.TODAY -> dailyExpenses
-        SummaryPeriod.MONTH -> monthlyExpenses
-        SummaryPeriod.YEAR  -> yearlyExpenses
-    }
-    val cap = when (activePeriod) {
-        SummaryPeriod.TODAY -> dailyCap
-        SummaryPeriod.MONTH -> monthlyCap
-        SummaryPeriod.YEAR  -> yearlyCap
-    }
-
-    // Global (all-account) spending used for the cap bar so limits stay account-agnostic
-    val capExpense = when (activePeriod) {
-        SummaryPeriod.TODAY -> globalDailyExpenses
-        SummaryPeriod.MONTH -> globalMonthlyExpenses
-        SummaryPeriod.YEAR  -> globalYearlyExpenses
-    }
-
-    // ── Animated expense counter ─────────────────────────────────────────────
-    // Animates 0→1 progress rather than the amount itself: a Float can't hold
-    // large amounts to the paisa, so the counter would settle on a wrong value.
-    var counterFrom     by remember { mutableDoubleStateOf(0.0) }
-    var counterTo       by remember { mutableDoubleStateOf(0.0) }
-    val counterProgress = remember { Animatable(1f) }
-    LaunchedEffect(expense) {
-        counterFrom = counterFrom + (counterTo - counterFrom) * counterProgress.value
-        counterTo   = expense
-        counterProgress.snapTo(0f)
-        counterProgress.animateTo(
-            targetValue   = 1f,
-            animationSpec = tween(durationMillis = 650, easing = EaseOutQuart)
-        )
-    }
-    val shownExpense =
-        if (counterProgress.value >= 1f) counterTo
-        else counterFrom + (counterTo - counterFrom) * counterProgress.value
-
-    // ── Animated bar progress — smooth ease-out, no bounce ───────────────────
-    val targetBarProgress = if (cap > 0.0) (capExpense / cap).coerceIn(0.0, 1.0).toFloat() else 0f
-    val springBarProgress by animateFloatAsState(
-        targetValue   = targetBarProgress,
-        animationSpec = tween(durationMillis = 700, easing = EaseOutQuart),
-        label = "bar_progress"
+private fun FlowLine(label: String, amount: Double, peak: Double, currency: String, tint: Color) {
+    val fraction by animateFloatAsState(
+        targetValue = if (peak > 0) (amount / peak).coerceIn(0.0, 1.0).toFloat() else 0f,
+        label = label
     )
-
-    // ── Shimmer ──────────────────────────────────────────────────────────────
-    val shimmerTransition = rememberInfiniteTransition(label = "summary_shimmer")
-    val shimmerOffset by shimmerTransition.animateFloat(
-        initialValue  = -2f * cardSize.width.toFloat(),
-        targetValue   =  2f * cardSize.width.toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation  = tween(2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shimmer_x"
-    )
-
-    val backgroundBrush = Brush.linearGradient(
-        colors = listOf(GradientStart, GradientEnd),
-        start  = Offset(0f, 0f),
-        end    = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
-    )
-    val shimmerBrush = Brush.linearGradient(
-        colors   = listOf(Color.Transparent, PhiShimmer.copy(alpha = 0.18f), Color.Transparent),
-        start    = Offset(shimmerOffset, 0f),
-        end      = Offset(shimmerOffset + cardSize.width.toFloat(), cardSize.height.toFloat()),
-        tileMode = TileMode.Clamp
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(brush ?: backgroundBrush)
-            .onGloballyPositioned { cardSize = it.size }
-    ) {
-        Box(modifier = Modifier.matchParentSize().background(shimmerBrush))
-
-        Column(modifier = Modifier.padding(24.dp)) {
-
-            // ── Period selector tabs ─────────────────────────────────────────
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SummaryPeriod.entries.forEach { period ->
-                    val selected = period == activePeriod
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (selected) Color.Black.copy(0.25f) else Color.Transparent)
-                            .clickable { activePeriod = period }
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text  = period.tab,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) Color.White else Color.White.copy(0.5f)
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // ── Animated counter ─────────────────────────────────────────────
-            Text(
-                text  = formatMoney(shownExpense, currency),
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize   = 40.sp
-                ),
-                color = Color.White
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            // ── Spending cap bar — animated appearance and progress ──────────
-            AnimatedVisibility(
-                visible = cap > 0.0,
-                enter   = expandVertically(
-                              animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                          ) + fadeIn(tween(300)),
-                exit    = shrinkVertically(tween(250)) + fadeOut(tween(200))
-            ) {
-                Column {
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            "${(springBarProgress * 100).toInt()}%",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White
-                        )
-                        Text(
-                            formatMoney(cap, currency),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    LinearProgressIndicator(
-                        progress = { springBarProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(14.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black)
-                            .padding(1.dp),
-                        color = Color.White,
-                        trackColor = Color.Black,
-                        drawStopIndicator = {},
-                        strokeCap = StrokeCap.Round
-                    )
-                }
-            }
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            Text(formatMoney(amount, currency), modifier = Modifier.weight(1f).padding(start = 8.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End, color = Color.White,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+        }
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+            .background(Color.White.copy(alpha = 0.18f))) {
+            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
+                .background(tint, RoundedCornerShape(3.dp)))
         }
     }
 }

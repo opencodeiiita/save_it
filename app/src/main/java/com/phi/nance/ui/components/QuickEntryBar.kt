@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,10 +64,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.phi.nance.domain.model.Account
-import com.phi.nance.ui.theme.CarbonAccent
-import com.phi.nance.ui.theme.CardBlack
 import com.phi.nance.ui.theme.CategoryColors
-import com.phi.nance.ui.theme.PhiBlueAccent
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -91,7 +90,7 @@ fun QuickEntryBar(
 
     val borderColor = when {
         error != null -> MaterialTheme.colorScheme.error
-        hasText       -> CarbonAccent
+        hasText       -> MaterialTheme.colorScheme.primary
         else          -> MaterialTheme.colorScheme.outlineVariant
     }
 
@@ -120,7 +119,7 @@ fun QuickEntryBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .heightIn(min = 60.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .border(1.dp, borderColor, CircleShape)
@@ -131,11 +130,11 @@ fun QuickEntryBar(
                 value         = value,
                 onValueChange = onValueChange,
                 singleLine    = true,
-                modifier      = Modifier.weight(1f),
+                modifier      = Modifier.weight(1f).semantics { contentDescription = "Quick entry" },
                 textStyle     = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface
                 ),
-                cursorBrush   = SolidColor(CarbonAccent),
+                cursorBrush   = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
                     keyboardType = KeyboardType.Text,
@@ -145,9 +144,9 @@ fun QuickEntryBar(
                 decorationBox  = { innerTextField ->
                     if (value.isEmpty()) {
                         Text(
-                            "Coffee 120 #food",
+                            "e.g. Coffee 120",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.6f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     innerTextField()
@@ -162,7 +161,7 @@ fun QuickEntryBar(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(
-                        if (canSubmit) Brush.horizontalGradient(listOf(PhiBlueAccent, CarbonAccent))
+                        if (canSubmit) Brush.horizontalGradient(listOf(Color(0xFF1556BB), Color(0xFF0C418F)))
                         else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
                     )
             ) {
@@ -196,7 +195,7 @@ fun QuickEntryBar(
                     .padding(start = 10.dp)
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(PhiBlueAccent, CarbonAccent)))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF1556BB), Color(0xFF0C418F))))
             ) {
                 Icon(
                     imageVector        = Icons.Default.Add,
@@ -293,7 +292,7 @@ private fun AccountPickerPill(
             onClick         = { onExpandedChange(!expanded) },
             shape           = CircleShape,
             border          = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            color           = CardBlack,
+            color           = MaterialTheme.colorScheme.surfaceContainerHigh,
             shadowElevation = 2.dp,
             tonalElevation  = 0.dp
         ) {

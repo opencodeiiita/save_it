@@ -3,7 +3,6 @@ package com.phi.nance.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,11 +28,11 @@ import androidx.compose.ui.unit.dp
 import com.phi.nance.domain.model.Category
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.TransactionType
-import com.phi.nance.ui.theme.CardBlack
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.phi.nance.ui.theme.IncomeGreenDark
-import com.phi.nance.ui.theme.PhiBlue
-import com.phi.nance.ui.theme.PhiBlueDeep
-import com.phi.nance.ui.theme.PhiBlueLight
 import com.phi.nance.ui.util.DatePattern
 import com.phi.nance.ui.util.formatDate
 import com.phi.nance.ui.util.formatMoney
@@ -47,64 +46,70 @@ fun TransactionItem(
 ) {
     val category     = Category.fromSlug(transaction.category)
     val isExpense    = transaction.type == TransactionType.EXPENSE
-    val amountColor  = if (isExpense) MaterialTheme.colorScheme.error else IncomeGreenDark
+    val colors = MaterialTheme.colorScheme
+    val amountColor = when {
+        isExpense -> colors.error
+        colors.surface.luminance() < 0.5f -> IncomeGreenDark
+        else -> Color(0xFF00654C)
+    }
     val amountPrefix = if (isExpense) "−" else "+"
     val timeStr      = formatDate(transaction.timestamp, DatePattern.TIME)
 
-    Row(
+    BoxWithConstraints(
         modifier          = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable { onClick() }
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(14.dp)
     ) {
-        Icon(
-            painter           = painterResource(category.iconRes),
-            contentDescription = category.label,
-            tint              = PhiBlue,
-            modifier          = Modifier.size(20.dp)
-        )
-
-        Spacer(Modifier.width(16.dp))
-
-        // Title + subtitle
-        Column(
-            modifier            = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        val stacked = maxWidth / LocalDensity.current.fontScale < 250.dp
+        val amountWidth = maxWidth * 0.46f
+        val amount: @Composable (Modifier) -> Unit = { layout ->
             Text(
-                text       = transaction.title,
-                style      = MaterialTheme.typography.bodyLarge,
-                color      = MaterialTheme.colorScheme.onSurface,
-                maxLines   = 1,
-                overflow   = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text  = "${category.label} · $timeStr",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                text = amountPrefix + formatMoney(transaction.amount, currency),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor,
+                modifier = layout
             )
         }
-
-        Spacer(Modifier.width(12.dp))
-
-        // Amount — right-aligned
-        Column(
-            horizontalAlignment = Alignment.End,
-            modifier = Modifier
-                .background(amountColor.copy(0.1f), CircleShape)
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text       = amountPrefix + formatMoney(transaction.amount, currency),
-                style      = MaterialTheme.typography.bodySmall,
-                color      = amountColor
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter           = painterResource(category.iconRes),
+                contentDescription = null,
+                tint              = colors.onPrimaryContainer,
+                modifier          = Modifier.size(40.dp).background(colors.primaryContainer, CircleShape).padding(10.dp)
             )
+
+            Spacer(Modifier.width(10.dp))
+
+            // Title + subtitle
+            Column(
+                modifier            = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text       = transaction.title,
+                    style      = MaterialTheme.typography.bodyLarge,
+                    color      = MaterialTheme.colorScheme.onSurface,
+                    maxLines   = 2,
+                    overflow   = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text  = "${category.label} · $timeStr",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (stacked) 2 else 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (stacked) amount(Modifier)
+            }
+            if (!stacked) {
+                Spacer(Modifier.width(12.dp))
+                amount(Modifier.widthIn(max = amountWidth))
+            }
         }
     }
 }
