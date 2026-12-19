@@ -46,7 +46,8 @@ fun TransactionItem(
     currency: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
-    expenseCategory: ExpenseCategory? = null
+    expenseCategory: ExpenseCategory? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow
 ) {
     val category     = Category.fromSlug(transaction.category)
     val isExpense    = transaction.type == TransactionType.EXPENSE
@@ -58,7 +59,7 @@ fun TransactionItem(
         modifier          = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(CardBlack)
+            .background(containerColor)
             .clickable { onClick() }
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -84,6 +85,7 @@ fun TransactionItem(
                 Text(
                     text       = transaction.title,
                     style      = MaterialTheme.typography.bodyLarge,
+                    color      = MaterialTheme.colorScheme.onSurface,
                     maxLines   = 1,
                     overflow   = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -115,7 +117,7 @@ fun TransactionItem(
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Text(
-                text       = "$amountPrefix${formatAmount(transaction.amount)} $currency",
+                text       = "$amountPrefix$currency${formatAmount(transaction.amount)}",
                 style      = MaterialTheme.typography.bodySmall,
                 color      = amountColor
             )

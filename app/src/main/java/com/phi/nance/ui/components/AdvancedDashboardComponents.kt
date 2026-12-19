@@ -372,10 +372,10 @@ fun ExpenseCategoryBadge(
             com.phi.nance.domain.model.Classification.NON_USEFUL -> MaterialTheme.colorScheme.onErrorContainer
         }
         
-        val icon = when (cat.classification) {
-            com.phi.nance.domain.model.Classification.USEFUL -> "🟢"
-            com.phi.nance.domain.model.Classification.NEUTRAL -> "🟡"
-            com.phi.nance.domain.model.Classification.NON_USEFUL -> "🔴"
+        val dotColor = when (cat.classification) {
+            com.phi.nance.domain.model.Classification.USEFUL -> MaterialTheme.colorScheme.tertiary
+            com.phi.nance.domain.model.Classification.NEUTRAL -> MaterialTheme.colorScheme.secondary
+            com.phi.nance.domain.model.Classification.NON_USEFUL -> MaterialTheme.colorScheme.error
         }
         
         Box(
@@ -385,11 +385,16 @@ fun ExpenseCategoryBadge(
                 .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             Row(
-                modifier = Modifier.padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text(icon, style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
                 Text(
                     cat.classification.displayName,
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),

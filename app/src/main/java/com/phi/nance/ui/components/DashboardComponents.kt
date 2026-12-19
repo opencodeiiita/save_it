@@ -1,11 +1,17 @@
 package com.phi.nance.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutQuart
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,39 +71,72 @@ fun SafeToSpendCard(
     balance: Double = 0.0,
     modifier: Modifier = Modifier
 ) {
-    // Caps are account-agnostic (matching existing SummaryCard logic), so the
-    // ring tracks GLOBAL spending; when no cap is set we show account spending.
+    // Interactive toggle: true = show Remaining ("safe to spend"), false = show Used ("spent today")
+    var showRemaining by remember { mutableStateOf(true) }
+
     val hasCap = dailyCap > 0.0
     val spentAgainstCap = if (hasCap) globalDailyExpenses else dailyExpenses
     val safe = if (hasCap) (dailyCap - spentAgainstCap).coerceAtLeast(0.0) else 0.0
-    val fraction = if (hasCap) (spentAgainstCap / dailyCap).coerceIn(0.0, 1.0) else 0.0
+    val usedFraction = if (hasCap) (spentAgainstCap / dailyCap).coerceIn(0.0, 1.0) else 0.0
+    val remainingFraction = if (hasCap) (1.0 - usedFraction).coerceIn(0.0, 1.0) else 0.0
+    val isOverCap = hasCap && spentAgainstCap > dailyCap
 
-    val ringProgress = remember { Animatable(0f) }
-    LaunchedEffect(fraction) {
-        ringProgress.animateTo(fraction.toFloat(), tween(900, easing = EaseOutQuart))
+    val targetRingFraction = when {
+        !hasCap -> 0f
+        showRemaining -> remainingFraction.toFloat()
+        else -> usedFraction.toFloat()
     }
+    val targetDisplayAmount = when {
+        !hasCap -> dailyExpenses
+        showRemaining -> safe
+        else -> spentAgainstCap
+    }
+
+    val ringProgress by animateFloatAsState(
+        targetValue = targetRingFraction,
+        animationSpec = tween(750, easing = EaseOutQuart),
+        label = "safe_ring_progress"
+    )
     val numberProgress = remember { Animatable(0f) }
-    LaunchedEffect(if (hasCap) safe else dailyExpenses) {
-        numberProgress.snapTo(0f)
+    LaunchedEffect(targetDisplayAmount) {
         numberProgress.animateTo(
-            (if (hasCap) safe else dailyExpenses).toFloat(),
-            tween(900, easing = EaseOutQuart)
+            targetDisplayAmount.toFloat(),
+            tween(650, easing = EaseOutQuart)
         )
     }
 
-    // Ring color drifts blue → amber → red as the budget is consumed
+    // Aesthetic ring colors: emerald-cyan when healthy, amber when mid, coral-red when tight/used up
     val ringColor = when {
-        fraction < 0.5f -> PhiBlue
-        fraction < 0.85f -> lerp(PhiBlue, Color(0xFFFFB300), ((fraction - 0.5f) / 0.35f).toFloat())
-        else -> lerp(Color(0xFFFFB300), Color(0xFFE53935), (((fraction - 0.85f) / 0.15f).coerceIn(0.0, 1.0)).toFloat())
+        !hasCap -> Color(0xFF38BDF8)
+        showRemaining -> when {
+            remainingFraction > 0.5 -> Color(0xFF2DD4BF)
+            remainingFraction > 0.15 -> Color(0xFFFBBF24)
+            else -> Color(0xFFFF6B6B)
+        }
+        else -> when {
+            usedFraction < 0.5 -> Color(0xFF38BDF8)
+            usedFraction < 0.85 -> Color(0xFFFBBF24)
+            else -> Color(0xFFFF6B6B)
+        }
     }
 
-    val headline = if (hasCap) {
-        "${formatAmount(numberProgress.value.toDouble())} $currency"
-    } else {
-        "${formatAmount(numberProgress.value.toDouble())} $currency"
+    val percentInt = when {
+        !hasCap -> 0
+        showRemaining -> (remainingFraction * 100).toInt()
+        else -> (usedFraction * 100).toInt()
     }
-    val headlineLabel = if (hasCap) "safe to spend today" else "spent today"
+    val ringSubLabel = when {
+        !hasCap -> "SPENT"
+        showRemaining -> "LEFT"
+        else -> "USED"
+    }
+
+    val headline = "$currency${formatAmount(numberProgress.value.toDouble())}"
+    val headlineLabel = when {
+        !hasCap -> "spent today"
+        showRemaining -> "safe to spend today"
+        else -> "spent today"
+    }
 
     Column(
         modifier = modifier
@@ -105,58 +144,184 @@ fun SafeToSpendCard(
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1E88E5))
+                    colors = listOf(Color(0xFF0F3D91), Color(0xFF1565C0), Color(0xFF2563EB))
                 )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.10f))
+                ),
+                shape = RoundedCornerShape(24.dp)
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { if (hasCap) showRemaining = !showRemaining }
             )
             .padding(20.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // Ring
-            Box(contentAlignment = Alignment.Center) {
-                Canvas(modifier = Modifier.size(84.dp)) {
-                    val stroke = 10.dp.toPx()
-                    drawArc(
-                        color = Color.White.copy(alpha = 0.18f),
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(stroke, cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        color = ringColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f * ringProgress.value,
-                        useCenter = false,
-                        style = Stroke(stroke, cap = StrokeCap.Round)
+        // Top row: label + interactive mode pill
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = headlineLabel.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    letterSpacing = 0.8.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = Color.White.copy(alpha = 0.78f)
+            )
+            if (hasCap) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.32f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (showRemaining) "Left ⇄ Used" else "Used ⇄ Left",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White
                     )
                 }
-                Text(
-                    text = "${(fraction * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Precision glowing glass dial with radial ticks, inner glass core & glowing tip
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(104.dp)
+            ) {
+                Canvas(modifier = Modifier.size(104.dp)) {
+                    val stroke = 9.dp.toPx()
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val ringRadius = (size.width - stroke) / 2f - 6.dp.toPx()
+
+                    // 24 precision outer tick marks
+                    val tickCount = 24
+                    for (i in 0 until tickCount) {
+                        val angleRad = Math.toRadians((i * (360.0 / tickCount)) - 90.0)
+                        val isMajor = i % 6 == 0
+                        val outerR = size.width / 2f
+                        val innerR = outerR - (if (isMajor) 5.dp.toPx() else 3.dp.toPx())
+                        drawLine(
+                            color = Color.White.copy(alpha = if (isMajor) 0.45f else 0.18f),
+                            start = Offset(
+                                center.x + (innerR * kotlin.math.cos(angleRad)).toFloat(),
+                                center.y + (innerR * kotlin.math.sin(angleRad)).toFloat()
+                            ),
+                            end = Offset(
+                                center.x + (outerR * kotlin.math.cos(angleRad)).toFloat(),
+                                center.y + (outerR * kotlin.math.sin(angleRad)).toFloat()
+                            ),
+                            strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+
+                    // Track
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.15f),
+                        radius = ringRadius,
+                        center = center,
+                        style = Stroke(stroke, cap = StrokeCap.Round)
+                    )
+
+                    // Active gradient arc
+                    val sweep = 360f * ringProgress
+                    if (sweep > 0.5f) {
+                        drawArc(
+                            brush = Brush.sweepGradient(
+                                colors = listOf(
+                                    ringColor.copy(alpha = 0.7f),
+                                    ringColor,
+                                    Color.White.copy(alpha = 0.95f),
+                                    ringColor
+                                ),
+                                center = center
+                            ),
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                            size = Size(ringRadius * 2f, ringRadius * 2f),
+                            style = Stroke(stroke, cap = StrokeCap.Round)
+                        )
+
+                        // Glowing tip dot at end of arc
+                        val tipAngleRad = Math.toRadians((-90f + sweep).toDouble())
+                        val tipOffset = Offset(
+                            center.x + (ringRadius * kotlin.math.cos(tipAngleRad)).toFloat(),
+                            center.y + (ringRadius * kotlin.math.sin(tipAngleRad)).toFloat()
+                        )
+                        drawCircle(
+                            color = ringColor.copy(alpha = 0.4f),
+                            radius = 7.dp.toPx(),
+                            center = tipOffset
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 3.5.dp.toPx(),
+                            center = tipOffset
+                        )
+                    }
+                }
+
+                // Inner frosted glass core
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.30f), CircleShape)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "$percentInt%",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White
+                        )
+                        Text(
+                            text = ringSubLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            ),
+                            color = ringColor
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.width(18.dp))
 
-            Column {
-                Text(
-                    text = headlineLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.75f)
-                )
-                Text(
-                    text = headline,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                    maxLines = 1
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                AnimatedContent(targetState = headline, label = "headline_anim") { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
                 if (hasCap) {
                     Text(
-                        text = "of ${formatAmount(dailyCap)} $currency cap",
+                        text = if (isOverCap)
+                            "Over $currency${formatAmount(dailyCap)} cap by $currency${formatAmount(spentAgainstCap - dailyCap)}"
+                        else
+                            "of $currency${formatAmount(dailyCap)} daily cap (${(usedFraction * 100).toInt()}% used)",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.7f)
+                        color = if (isOverCap) Color(0xFFFFD5D5) else Color.White.copy(alpha = 0.78f)
                     )
                 }
             }
@@ -176,7 +341,7 @@ fun SafeToSpendCard(
                 color = Color.White.copy(alpha = 0.75f)
             )
             Text(
-                "${formatAmount(balance)} $currency",
+                "$currency${formatAmount(balance)}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
@@ -197,7 +362,7 @@ fun SafeToSpendCard(
                         color = Color.White.copy(alpha = 0.7f)
                     )
                     Text(
-                        "${formatAmount(monthlyExpenses)} / ${formatAmount(monthlyCap)} $currency",
+                        "$currency${formatAmount(monthlyExpenses)} / $currency${formatAmount(monthlyCap)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White
                     )
@@ -422,7 +587,7 @@ fun IncomeExpenseBalanceRow(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "+${formatAmount(animated.value.toDouble())} $currency",
+                    text = "+$currency${formatAmount(animated.value.toDouble())}",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = color,

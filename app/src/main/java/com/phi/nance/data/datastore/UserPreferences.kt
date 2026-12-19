@@ -29,3 +29,17 @@ enum class AccentColor(val label: String, val hex: Long) {
 val SUPPORTED_CURRENCIES = listOf(
     "USD", "EUR", "GBP", "INR", "JPY", "CAD", "AUD", "CHF", "CNY", "BRL"
 )
+
+fun currencySymbol(code: String): String = when (code.uppercase()) {
+    "INR" -> "₹"
+    "USD" -> "$"
+    "EUR" -> "€"
+    "GBP" -> "£"
+    "JPY" -> "¥"
+    "CAD" -> "CA$"
+    "AUD" -> "A$"
+    "CHF" -> "CHF"
+    "CNY" -> "¥"
+    "BRL" -> "R$"
+    else  -> code
+}

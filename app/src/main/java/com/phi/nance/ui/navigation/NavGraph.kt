@@ -1,5 +1,7 @@
 package com.phi.nance.ui.navigation
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +14,14 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import com.phi.nance.ui.theme.LiquidGlassNavigationBar
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.BottomSheetDefaults
@@ -43,12 +51,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.phi.nance.ui.components.SplashMotionOverlay
+import com.phi.nance.ui.theme.LiquidGlassCard
+import com.phi.nance.ui.theme.LiquidGlassStyles
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -91,10 +109,7 @@ fun NavGraph() {
         startDestination = if (prefs.onboardingComplete) Screen.Home else Screen.Boarding
     }
 
-    if (startDestination == null) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-        return
-    }
+    var showSplash by rememberSaveable { mutableStateOf(true) }
 
     val addTransaction: AddTransactionUseCase = koinInject()
     val scope           = rememberCoroutineScope()
@@ -124,27 +139,15 @@ fun NavGraph() {
 
     val backStack by navController.currentBackStackEntryAsState()
     val currentDest = backStack?.destination
+    val showBottomBar = bottomNavItems.any { currentDest?.hasRoute(it.screen::class) == true }
+    val isOnHome = currentDest?.hasRoute(Screen.Home::class) == true
+    var isNavBarVisible by rememberSaveable { mutableStateOf(true) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (startDestination != null) {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-//        bottomBar = {
-//            NavigationBar {
-//                bottomNavItems.forEach { item ->
-//                    NavigationBarItem(
-//                        selected = currentDest?.hasRoute(item.screen::class) == true,
-//                        onClick  = {
-//                            navController.navigate(item.screen) {
-//                                popUpTo(Screen.Home) { saveState = true }
-//                                launchSingleTop = true
-//                                restoreState    = true
-//                            }
-//                        },
-//                        icon  = { Icon(item.icon, contentDescription = item.label) },
-//                        label = { Text(item.label) }
-//                    )
-//                }
-//            }
-//        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -171,7 +174,9 @@ fun NavGraph() {
                 }
                 composable<Screen.Home> {
                     HomeScreen(
-                        onNavigateToSettings = { navController.navigate(Screen.Settings) }
+                        onNavigateToSettings = { navController.navigate(Screen.Settings) },
+                        isNavBarVisible = isNavBarVisible,
+                        onShowNavBar = { isNavBarVisible = true }
                     )
                 }
                 composable<Screen.Transactions>   { TransactionsScreen() }
@@ -206,8 +211,108 @@ fun NavGraph() {
                     AddTransactionScreen(onBack = { navController.popBackStack() })
                 }
             }
+
+            AnimatedVisibility(
+                visible = showBottomBar && isNavBarVisible,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+            ) {
+                LiquidGlassNavigationBar {
+                    bottomNavItems.forEach { item ->
+                        val selected = currentDest?.hasRoute(item.screen::class) == true
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                    else Color.Transparent
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {
+                                        navController.navigate(item.screen) {
+                                            popUpTo(Screen.Home) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = if (selected) MaterialTheme.colorScheme.primary
+                                       else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Close button to hide nav bar when not needed
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { isNavBarVisible = false }
+                            )
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close navigation",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (showBottomBar && !isNavBarVisible && !isOnHome) {
+                LiquidGlassCard(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(16.dp),
+                    spec = LiquidGlassStyles.fab,
+                    onClick = { isNavBarVisible = true }
+                ) { contentModifier ->
+                    Icon(
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = "Open navigation",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = contentModifier.size(22.dp)
+                    )
+                }
+            }
         }
-    }
+    } // end Scaffold
+    } // end if (startDestination != null)
+
+        SplashMotionOverlay(
+            visible = showSplash,
+            onFinished = { showSplash = false }
+        )
+    } // end outer Box
 
     // Detected expense bottom sheet
     detectedExpense?.let { expense ->

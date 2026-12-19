@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -33,8 +34,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -84,39 +88,51 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.phi.nance.R
+import com.phi.nance.data.datastore.currencySymbol
 import com.phi.nance.domain.model.Account
+import com.phi.nance.domain.model.Achievement
+import com.phi.nance.domain.model.Category
+import com.phi.nance.domain.model.DailyCheckIn
+import com.phi.nance.domain.model.ExpenseCategory
+import com.phi.nance.domain.model.LevelUpReward
+import com.phi.nance.domain.model.Recurrence
+import com.phi.nance.domain.model.RecurringBill
+import com.phi.nance.domain.model.StreakData
+import com.phi.nance.domain.model.Transaction
+import com.phi.nance.domain.model.TransactionType
+import com.phi.nance.domain.model.UserProfile
+import com.phi.nance.ui.components.DailyCheckInDialog
 import com.phi.nance.ui.components.EmptyTransactionsState
+import com.phi.nance.ui.components.FinancialHealthGauge
+import com.phi.nance.ui.components.IncomeExpenseBalanceRow
+import com.phi.nance.ui.components.LevelProgressBar
+import com.phi.nance.ui.components.LevelUpCelebration
 import com.phi.nance.ui.components.QuickEntryBar
 import com.phi.nance.ui.components.SafeToSpendCard
-import com.phi.nance.ui.components.WeeklySpendingChart
-import com.phi.nance.ui.components.InsightChipsRow
-import com.phi.nance.ui.components.IncomeExpenseBalanceRow
-import com.phi.nance.ui.components.TransactionItem
-import com.phi.nance.ui.components.FinancialHealthGauge
 import com.phi.nance.ui.components.SavingsProjectionCard
+import com.phi.nance.ui.components.StreakWidget
+import com.phi.nance.ui.components.TransactionItem
 import com.phi.nance.ui.components.UpcomingBillsCarousel
-import com.phi.nance.ui.components.ExpenseCategoryBadge
+import com.phi.nance.ui.components.WeeklySpendingChart
 import com.phi.nance.ui.theme.CategoryColors
+import com.phi.nance.ui.theme.GlassElevation
+import com.phi.nance.ui.theme.LiquidGlassCard
+import com.phi.nance.ui.theme.LiquidGlassStyles
+import com.phi.nance.ui.theme.Motion
 import com.phi.nance.ui.theme.PhiBlue
 import com.phi.nance.ui.theme.PhiBlueAccent
 import com.phi.nance.ui.theme.PhiShimmer
+import com.phi.nance.ui.theme.Shapes
+import com.phi.nance.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.phi.nance.domain.model.Category
-import com.phi.nance.domain.model.Recurrence
-import com.phi.nance.domain.model.Transaction
-import com.phi.nance.domain.model.TransactionType
-import com.phi.nance.ui.components.CategoryChipRow
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SelectableChipColors
@@ -125,6 +141,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 // "All accounts" card gradient — premium deep-blue diagonal
 private val allAccountsBrush = Brush.linearGradient(
@@ -150,6 +168,8 @@ private val accountEmojis = listOf("💳", "🏦", "💰", "💵", "🏧", "🪙
 @Composable
 fun HomeScreen(
     onNavigateToSettings: () -> Unit = {},
+    isNavBarVisible: Boolean = true,
+    onShowNavBar: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val uiState           by viewModel.uiState.collectAsStateWithLifecycle()
@@ -159,6 +179,8 @@ fun HomeScreen(
     var txToDelete        by remember { mutableStateOf<Transaction?>(null) }
     var txToEdit          by remember { mutableStateOf<Transaction?>(null) }
     var showAddSheet      by rememberSaveable { mutableStateOf(false) }
+    var searchQuery       by rememberSaveable { mutableStateOf("") }
+    var selectedTxFilter  by rememberSaveable { mutableStateOf("ALL") } // ALL, EXPENSE, INCOME, NON_USEFUL
 
     LaunchedEffect(Unit) { screenAlpha.animateTo(1f, tween(350)) }
 
@@ -168,16 +190,54 @@ fun HomeScreen(
             .graphicsLayer { alpha = screenAlpha.value }
             .imePadding()
     ) {
-        // Ambient background gradient
+        // Ambient Liquid Glass background with soft glowing orbs across top, middle & bottom
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(300.dp)
-                .alpha(0.38f)
-                .background(
-                    Brush.verticalGradient(listOf(PhiShimmer, PhiBlueAccent, Color.Transparent))
-                )
-        )
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(320.dp)
+                    .align(Alignment.TopStart)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(PhiBlue.copy(alpha = 0.24f), Color.Transparent)
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(top = 90.dp)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(com.phi.nance.ui.theme.PhiTeal.copy(alpha = 0.22f), Color.Transparent)
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .size(340.dp)
+                    .align(Alignment.CenterStart)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color(0xFF6366F1).copy(alpha = 0.16f), Color.Transparent)
+                        )
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .size(320.dp)
+                    .align(Alignment.BottomEnd)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(PhiBlue.copy(alpha = 0.18f), Color.Transparent)
+                        )
+                    )
+            )
+        }
 
         Scaffold(
             modifier            = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -203,6 +263,15 @@ fun HomeScreen(
                         }
                     },
                     actions = {
+                        if (!isNavBarVisible) {
+                            IconButton(onClick = onShowNavBar) {
+                                Icon(
+                                    imageVector        = Icons.Default.Menu,
+                                    contentDescription = "Show navigation",
+                                    tint               = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                         IconButton(onClick = onNavigateToSettings) {
                             Icon(
                                 painter            = painterResource(R.drawable.settings),
@@ -225,7 +294,7 @@ fun HomeScreen(
                     .padding(top = innerPadding.calculateTopPadding()),
                 contentPadding      = PaddingValues(vertical = 16.dp),
             ) {
-                // Account carousel — chips + pager + dot indicator
+                // ── Account Carousel with LiquidGlass cards ────────────────────────
                 item {
                     AccountCarousel(
                         accounts              = uiState.accounts,
@@ -238,7 +307,7 @@ fun HomeScreen(
                         monthlyIncome         = uiState.monthlyIncome,
                         yearlyExpenses        = uiState.yearlyExpenses,
                         yearlyIncome          = uiState.yearlyIncome,
-                        currency              = uiState.preferences.currency,
+                        currency              = currencySymbol(uiState.preferences.currency),
                         dailyCap              = uiState.preferences.dailyCap,
                         monthlyCap            = uiState.preferences.monthlyCap,
                         yearlyCap             = uiState.preferences.yearlyCap,
@@ -252,61 +321,281 @@ fun HomeScreen(
                     )
                 }
 
-                // Data-driven insight chips
-                if (!uiState.isLoading) {
-                    item {
-                        InsightChipsRow(insights = uiState.insights)
-                    }
-                }
+                item { Spacer(Modifier.height(Spacing.md)) }
 
-                // Financial Health Gauge
-                uiState.financialHealth?.let { health ->
-                    item {
-                        FinancialHealthGauge(
-                            health = health,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    }
-                    item { Spacer(Modifier.height(12.dp)) }
-                }
-
-                // Savings Projection Card
+                // ── Savings Projection Card (What-If Cut % Calculator) ────────────
                 uiState.savingsProjection?.let { projection ->
                     item {
                         SavingsProjectionCard(
                             projection = projection,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.md)
                         )
                     }
-                    item { Spacer(Modifier.height(12.dp)) }
+                    item { Spacer(Modifier.height(Spacing.md)) }
                 }
 
-                // Upcoming Bills Carousel
-                if (uiState.upcomingBills.isNotEmpty()) {
+                // ── Insights Chips ───────────────────────────────────────────────
+                if (!uiState.isLoading && uiState.insights.isNotEmpty()) {
                     item {
-                        UpcomingBillsCarousel(
-                            bills = uiState.upcomingBills,
-                            onBillClick = { bill -> 
-                                // Navigate to bills screen - could add navigation later
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                        LiquidGlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.md),
+                            spec = LiquidGlassStyles.card,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(Spacing.lg).fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                            ) {
+                                Text(
+                                    "Insights",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                                ) {
+                                    items(uiState.insights) { insight ->
+                                        Box(
+                                            modifier = Modifier
+                                                .width(156.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f))
+                                                .padding(Spacing.md)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalAlignment = Alignment.Start,
+                                                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                                            ) {
+                                                Text(
+                                                    insight.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                                Text(
+                                                    insight.value,
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 2
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    item { Spacer(Modifier.height(12.dp)) }
+                    item { Spacer(Modifier.height(Spacing.md)) }
                 }
 
-                // Transactions grouped by date
-                if (!uiState.isLoading && uiState.transactionsByDate.isEmpty()) {
+                // ── Data-driven AI Spend Classification ──────────────────────────
+                if (!uiState.isLoading && (uiState.nonUsefulSpend > 0 || uiState.usefulSpend > 0)) {
                     item {
-                        EmptyTransactionsState()
+                        LiquidGlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.md),
+                            spec = LiquidGlassStyles.elevated,
+                            tintColor = com.phi.nance.ui.theme.SemanticColors.warning.copy(alpha = 0.08f)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(Spacing.lg).fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        "AI Spend Analysis",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        "Save ${currencySymbol(uiState.preferences.currency)}${"%.0f".format(uiState.nonUsefulSpend * 0.3)}/mo",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = com.phi.nance.ui.theme.SemanticColors.success
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                                ) {
+                                    // Useful spend
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f, fill = true)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(com.phi.nance.ui.theme.SemanticColors.useful.copy(alpha = 0.15f))
+                                            .padding(Spacing.md)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(com.phi.nance.ui.theme.SemanticColors.useful)
+                                            )
+                                            Text("Essential", style = MaterialTheme.typography.labelMedium, color = com.phi.nance.ui.theme.SemanticColors.useful)
+                                        }
+                                        Spacer(Modifier.height(Spacing.xs))
+                                        Text(
+                                            "${currencySymbol(uiState.preferences.currency)}${"%.2f".format(uiState.usefulSpend)}",
+                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = com.phi.nance.ui.theme.SemanticColors.useful
+                                        )
+                                        Text("${((uiState.usefulSpend / (uiState.usefulSpend + uiState.nonUsefulSpend)) * 100).toInt()}% of total", 
+                                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    
+                                    // Non-useful spend
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f, fill = true)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(com.phi.nance.ui.theme.SemanticColors.nonUseful.copy(alpha = 0.15f))
+                                            .padding(Spacing.md)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(com.phi.nance.ui.theme.SemanticColors.nonUseful)
+                                            )
+                                            Text("Non-Essential", style = MaterialTheme.typography.labelMedium, color = com.phi.nance.ui.theme.SemanticColors.nonUseful)
+                                        }
+                                        Spacer(Modifier.height(Spacing.xs))
+                                        Text(
+                                            "${currencySymbol(uiState.preferences.currency)}${"%.2f".format(uiState.nonUsefulSpend)}",
+                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = com.phi.nance.ui.theme.SemanticColors.nonUseful
+                                        )
+                                        Text("${((uiState.nonUsefulSpend / (uiState.usefulSpend + uiState.nonUsefulSpend)) * 100).toInt()}% of total", 
+                                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Spacer(Modifier.height(Spacing.md)) }
+                }
+
+                // ── 1-Tap Quick Templates ────────────────────────────────────────
+                item {
+                    val quickTemplates = listOf(
+                        "Coffee" to "120 coffee #food",
+                        "Cab" to "250 cab #transport",
+                        "Lunch" to "200 lunch #food",
+                        "Groceries" to "500 groceries #food"
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp)
+                    ) {
+                        items(quickTemplates) { (label, entry) ->
+                            AssistChip(
+                                onClick = { viewModel.onQuickEntryChange(entry) },
+                                label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                            )
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(Spacing.sm)) }
+
+                // ── Search & AI Filter Bar ───────────────────────────────────────
+                if (!uiState.isLoading && uiState.transactionsByDate.isNotEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = { Text("Search transactions or #category...") },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search") },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(Icons.Default.Close, contentDescription = "Clear")
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val filters = listOf(
+                                    "ALL" to "All",
+                                    "EXPENSE" to "Expenses",
+                                    "INCOME" to "Income",
+                                    "NON_USEFUL" to "Non-Essential"
+                                )
+                                items(filters) { (key, label) ->
+                                    FilterChip(
+                                        selected = selectedTxFilter == key,
+                                        onClick = { selectedTxFilter = key },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Transactions grouped by date ─────────────────────────────────
+                val filteredByDate = uiState.transactionsByDate.mapNotNull { (dateLabel, txList) ->
+                    val filteredTxns = txList.filter { tx ->
+                        val matchesQuery = searchQuery.isBlank() ||
+                            tx.title.contains(searchQuery, ignoreCase = true) ||
+                            tx.category.contains(searchQuery, ignoreCase = true)
+                        val matchesFilter = when (selectedTxFilter) {
+                            "EXPENSE" -> tx.type == TransactionType.EXPENSE
+                            "INCOME" -> tx.type == TransactionType.INCOME
+                            "NON_USEFUL" -> uiState.categorizedTransactions
+                                .firstOrNull { it.first.id == tx.id }
+                                ?.second?.classification == com.phi.nance.domain.model.Classification.NON_USEFUL
+                            else -> true
+                        }
+                        matchesQuery && matchesFilter
+                    }
+                    if (filteredTxns.isEmpty()) null else dateLabel to filteredTxns
+                }
+
+                if (!uiState.isLoading && filteredByDate.isEmpty()) {
+                    item {
+                        LiquidGlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.md),
+                            spec = LiquidGlassStyles.card,
+                        ) {
+                            EmptyTransactionsState()
+                        }
                     }
                 } else if (!uiState.isLoading) {
-                    item { Spacer(Modifier.height(16.dp)) }
-                    uiState.transactionsByDate.forEach { (dateLabel, transactions) ->
+                    item { Spacer(Modifier.height(Spacing.sm)) }
+                    filteredByDate.forEach { (dateLabel, transactions) ->
                         item(key = "header_$dateLabel") {
                             Text(
                                 text     = dateLabel,
-                                style    = MaterialTheme.typography.bodyMedium,
+                                style    = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color    = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 6.dp)
                             )
@@ -333,57 +622,72 @@ fun HomeScreen(
                                 ),
                                 enableDismissFromStartToEnd = false,
                                 backgroundContent = {
-                                    val isActive = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(
-                                                if (isActive) Color(0xFFB71C1C)
-                                                else Color(0xFFEF9A9A).copy(alpha = 0.55f)
-                                            ),
-                                        contentAlignment = Alignment.CenterEnd
-                                    ) {
-                                        Icon(
-                                            imageVector        = Icons.Default.Delete,
-                                            contentDescription = "Delete",
-                                            tint               = Color.White,
-                                            modifier           = Modifier.padding(end = 20.dp)
-                                        )
+                                    if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(Color(0xFFB71C1C)),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            Icon(
+                                                imageVector        = Icons.Default.Delete,
+                                                contentDescription = "Delete",
+                                                tint               = Color.White,
+                                                modifier           = Modifier.padding(end = 20.dp)
+                                            )
+                                        }
                                     }
                                 }
                             ) {
-                                TransactionItem(
-                                    transaction = tx,
-                                    currency    = uiState.preferences.currency,
-                                    modifier    = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                                    onClick     = { txToEdit = tx },
-                                    expenseCategory = uiState.categorizedTransactions.firstOrNull { it.first.id == tx.id }?.second
-                                )
+                                LiquidGlassCard(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                    spec = LiquidGlassStyles.card,
+                                ) { contentModifier ->
+                                    TransactionItem(
+                                        transaction = tx,
+                                        currency    = currencySymbol(uiState.preferences.currency),
+                                        modifier    = Modifier.fillMaxWidth(),
+                                        onClick     = { txToEdit = tx },
+                                        expenseCategory = uiState.categorizedTransactions.firstOrNull { it.first.id == tx.id }?.second,
+                                        containerColor = Color.Transparent
+                                    )
+                                }
                             }
                         }
 
                         item(key = "gap_$dateLabel") {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(8.dp))
                         }
                     }
                 }
 
-                item { Spacer(Modifier.height(90.dp)) }
+                item { Spacer(Modifier.height(if (isNavBarVisible) 175.dp else 110.dp)) }
             }
         }
 
-        // Pinned quick-entry bar
+        val quickEntryBottomPadding by animateDpAsState(
+            targetValue = if (isNavBarVisible) 84.dp else 16.dp,
+            label = "quick_entry_bottom_pad"
+        )
+
+        // Pinned quick-entry bar (sits cleanly above floating nav bar when visible)
         Box(
-            modifier         = Modifier
+            modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(0.96f)))
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+                            MaterialTheme.colorScheme.background.copy(alpha = 0.96f)
+                        )
+                    )
                 )
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 60.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = quickEntryBottomPadding),
             contentAlignment = Alignment.BottomCenter
         ) {
             QuickEntryBar(
@@ -400,6 +704,7 @@ fun HomeScreen(
         }
     }
 
+    // ── Dialogs & Sheets ────────────────────────────────────────────────────────
     if (showAddAccount) {
         AddAccountDialog(
             existingCount = uiState.accounts.size,
@@ -443,7 +748,7 @@ fun HomeScreen(
         TransactionDetailSheet(
             transaction = tx,
             accounts    = uiState.accounts,
-            currency    = uiState.preferences.currency,
+            currency    = currencySymbol(uiState.preferences.currency),
             onDismiss   = { txToEdit = null },
             onSave      = { updated ->
                 viewModel.updateTransaction(updated)
@@ -458,7 +763,6 @@ fun HomeScreen(
 }
 
 // ── Account Carousel ──────────────────────────────────────────────────────────
-
 @Composable
 private fun AccountCarousel(
     accounts: List<Account>,
@@ -559,29 +863,39 @@ private fun AccountCarousel(
                         alpha  = cardAlpha
                     }
             ) {
-                SafeToSpendCard(
-                    dailyExpenses         = dailyExpenses,
-                    dailyCap              = dailyCap,
-                    currency              = currency,
-                    monthlyExpenses       = monthlyExpenses,
-                    monthlyCap            = monthlyCap,
-                    globalDailyExpenses   = globalDailyExpenses,
-                    globalMonthlyExpenses = globalMonthlyExpenses,
-                    balance               = balance
-                )
-                Spacer(Modifier.height(12.dp))
-                IncomeExpenseBalanceRow(
-                    dailyIncome     = dailyIncome,
-                    dailyExpenses   = dailyExpenses,
-                    monthlyIncome   = monthlyIncome,
-                    monthlyExpenses = monthlyExpenses,
-                    currency        = currency
-                )
-                Spacer(Modifier.height(12.dp))
-                WeeklySpendingChart(
-                    weeklyExpenses = weeklyExpenses,
-                    currency       = currency
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                ) {
+                    SafeToSpendCard(
+                        dailyExpenses         = dailyExpenses,
+                        dailyCap              = dailyCap,
+                        currency              = currency,
+                        monthlyExpenses       = monthlyExpenses,
+                        monthlyCap            = monthlyCap,
+                        globalDailyExpenses   = globalDailyExpenses,
+                        globalMonthlyExpenses = globalMonthlyExpenses,
+                        balance               = balance
+                    )
+                    IncomeExpenseBalanceRow(
+                        dailyIncome     = dailyIncome,
+                        dailyExpenses   = dailyExpenses,
+                        monthlyIncome   = monthlyIncome,
+                        monthlyExpenses = monthlyExpenses,
+                        currency        = currency
+                    )
+                    LiquidGlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        spec = LiquidGlassStyles.elevated
+                    ) { contentModifier ->
+                        WeeklySpendingChart(
+                            weeklyExpenses = weeklyExpenses,
+                            currency       = currency,
+                            modifier       = contentModifier.fillMaxWidth()
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Spacing.md))
             }
         }
 
@@ -616,7 +930,6 @@ private fun AccountCarousel(
 }
 
 // ── Add account dialog ────────────────────────────────────────────────────────
-
 @Composable
 private fun AddAccountDialog(
     existingCount: Int,
@@ -717,7 +1030,6 @@ private fun AddAccountDialog(
 }
 
 // ── Add Transaction Sheet ─────────────────────────────────────────────────────
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddTransactionSheet(
@@ -799,13 +1111,13 @@ private fun AddTransactionSheet(
                 shape           = RoundedCornerShape(12.dp),
                 isError         = amountError != null,
                 supportingText  = amountError?.let { msg -> { Text(msg) } },
-                modifier        = Modifier.fillMaxWidth(),
+                modifier        = Modifier.fillMaxWidth()
             )
 
             Spacer(Modifier.height(8.dp))
 
             Text("Category", style = MaterialTheme.typography.bodyMedium)
-            CategoryChipRow(selected = category, onSelect = { category = it })
+            com.phi.nance.ui.components.CategoryChipRow(selected = category, onSelect = { category = it })
 
             Spacer(Modifier.height(4.dp))
 
@@ -899,7 +1211,6 @@ private fun AddTransactionSheet(
 }
 
 // ── Transaction Detail / Edit Sheet ──────────────────────────────────────────
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TransactionDetailSheet(
@@ -987,7 +1298,7 @@ private fun TransactionDetailSheet(
             )
 
             Text("Category", style = MaterialTheme.typography.labelLarge)
-            CategoryChipRow(selected = category, onSelect = { category = it })
+            com.phi.nance.ui.components.CategoryChipRow(selected = category, onSelect = { category = it })
 
             if (accounts.size > 1) {
                 Text("Account", style = MaterialTheme.typography.labelLarge)

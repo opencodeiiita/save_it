@@ -19,15 +19,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.phi.nance.ui.theme.PhiTeal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,13 +61,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(
     onNavigateBack: () -> Unit = {},
     viewModel: CalendarViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle(initialValue = CalendarUiState())
-    val context = LocalContext.current
     var showDayDetail by remember { mutableStateOf(false) }
     var detailDate by remember { mutableStateOf(uiState.selectedDate) }
     
@@ -74,25 +77,46 @@ fun CalendarScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .graphicsLayer { alpha = screenAlpha.value }
     ) {
+        // Ambient Liquid Glass orbs
+        Box(
+            modifier = Modifier
+                .size(260.dp)
+                .align(Alignment.TopStart)
+                .background(Brush.radialGradient(listOf(PhiBlue.copy(alpha = 0.25f), Color.Transparent)))
+        )
+        Box(
+            modifier = Modifier
+                .size(240.dp)
+                .align(Alignment.BottomEnd)
+                .background(Brush.radialGradient(listOf(PhiTeal.copy(alpha = 0.20f), Color.Transparent)))
+        )
+
         Column(modifier = Modifier.fillMaxSize()) {
             // Top App Bar
             TopAppBar(
                 title = {
-                    Text("Calendar", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        if (showDayDetail) SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(detailDate))
+                        else "Calendar",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                    )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = {
+                        if (showDayDetail) showDayDetail = false else onNavigateBack()
+                    }) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = Color.Transparent
                 )
             )
             
@@ -100,15 +124,20 @@ fun CalendarScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp)
             ) {
                 if (showDayDetail) {
-                    DayDetailView(
-                        date = detailDate,
-                        transactions = uiState.transactions,
-                        bills = uiState.bills,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        TextButton(onClick = { showDayDetail = false }) {
+                            Text("← Back to Month")
+                        }
+                        DayDetailView(
+                            date = detailDate,
+                            transactions = uiState.transactions,
+                            bills = uiState.bills,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 } else {
                     CalendarView(
                         selectedDate = uiState.selectedDate,
@@ -116,35 +145,12 @@ fun CalendarScreen(
                             detailDate = date
                             showDayDetail = true
                         },
+                        onMonthChange = { newDate ->
+                            viewModel.selectDate(newDate)
+                        },
                         transactions = uiState.transactions,
                         bills = uiState.bills,
                         modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-        }
-        
-        // Back button overlay when in detail view
-        if (showDayDetail) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f))
-                    .clickable { showDayDetail = false },
-                contentAlignment = Alignment.TopStart
-            ) {
-                Card(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .clickable { showDayDetail = false },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowBack,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(12.dp)
                     )
                 }
             }

@@ -65,7 +65,10 @@ import com.phi.nance.domain.model.Account
 import com.phi.nance.ui.theme.CarbonAccent
 import com.phi.nance.ui.theme.CardBlack
 import com.phi.nance.ui.theme.CategoryColors
-import com.phi.nance.ui.theme.PhiBlueAccent
+import androidx.compose.ui.graphics.luminance
+import com.phi.nance.ui.theme.PhiBlue
+import com.phi.nance.ui.theme.PhiTeal
+import com.phi.nance.ui.theme.ShimmerOverlay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -87,10 +90,27 @@ fun QuickEntryBar(
     // even after tapping the pill collapses the keyboard.
     var dropdownExpanded by remember { mutableStateOf(false) }
 
-    val borderColor = when {
-        error != null -> MaterialTheme.colorScheme.error
-        hasText       -> CarbonAccent
-        else          -> MaterialTheme.colorScheme.outlineVariant
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val glassPillBrush = if (isLight) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.78f),
+                Color(0xFFEFF6FF).copy(alpha = 0.52f)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0xFF1E293B).copy(alpha = 0.58f),
+                Color(0xFF0F172A).copy(alpha = 0.36f)
+            )
+        )
+    }
+    val glassBorderBrush = when {
+        error != null -> Brush.linearGradient(listOf(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.error))
+        hasText       -> Brush.linearGradient(listOf(CarbonAccent, PhiTeal))
+        isLight       -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), PhiBlue.copy(alpha = 0.28f)))
+        else          -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.42f), PhiBlue.copy(alpha = 0.22f)))
     }
 
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -115,16 +135,26 @@ fun QuickEntryBar(
             )
         }
 
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .border(1.dp, borderColor, CircleShape)
-                .padding(start = 24.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .background(glassPillBrush)
+                .border(1.2.dp, glassBorderBrush, CircleShape)
         ) {
+            ShimmerOverlay(
+                modifier = Modifier.matchParentSize().clip(CircleShape),
+                progress = 0.35f,
+                color = if (isLight) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(start = 24.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             BasicTextField(
                 value         = value,
                 onValueChange = onValueChange,
@@ -160,7 +190,7 @@ fun QuickEntryBar(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(
-                        if (hasText) Brush.horizontalGradient(listOf(PhiBlueAccent, CarbonAccent))
+                        if (hasText) Brush.horizontalGradient(listOf(PhiBlue, CarbonAccent))
                         else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
                     )
             ) {
@@ -170,6 +200,7 @@ fun QuickEntryBar(
                     tint = if (hasText) Color.White
                     else  MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 )
+            }
             }
         }
 
@@ -194,7 +225,21 @@ fun QuickEntryBar(
                     .padding(start = 10.dp)
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(PhiBlueAccent, CarbonAccent)))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                PhiBlue.copy(alpha = 0.85f),
+                                CarbonAccent.copy(alpha = 0.72f)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 1.2.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.70f), Color.White.copy(alpha = 0.18f))
+                        ),
+                        shape = CircleShape
+                    )
             ) {
                 Icon(
                     imageVector        = Icons.Default.Add,
@@ -291,8 +336,8 @@ private fun AccountPickerPill(
             onClick         = { onExpandedChange(!expanded) },
             shape           = CircleShape,
             border          = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            color           = CardBlack,
-            shadowElevation = 2.dp,
+            color           = MaterialTheme.colorScheme.surfaceContainerLow,
+            shadowElevation = 0.dp,
             tonalElevation  = 0.dp
         ) {
             Row(

@@ -5,24 +5,34 @@ import androidx.lifecycle.viewModelScope
 import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.data.datastore.UserPreferences
 import com.phi.nance.domain.model.Account
+import com.phi.nance.domain.model.Achievement
+import com.phi.nance.domain.model.DailyCheckIn
 import com.phi.nance.domain.model.ExpenseCategory
 import com.phi.nance.domain.model.FinancialHealth
+import com.phi.nance.domain.model.Friend
+import com.phi.nance.domain.model.LevelUpReward
 import com.phi.nance.domain.model.RecurringBill
 import com.phi.nance.domain.model.SavingsProjection
+import com.phi.nance.domain.model.StreakData
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.TransactionType
+import com.phi.nance.domain.model.UserProfile
 import com.phi.nance.domain.usecase.AddAccountUseCase
 import com.phi.nance.domain.usecase.AddTransactionUseCase
 import com.phi.nance.domain.usecase.CalculateFinancialHealthUseCase
 import com.phi.nance.domain.usecase.CalculateSavingsProjectionUseCase
 import com.phi.nance.domain.usecase.CategorizeExpenseUseCase
+import com.phi.nance.domain.usecase.CheckAchievementsUseCase
 import com.phi.nance.domain.usecase.DeleteTransactionUseCase
 import com.phi.nance.domain.usecase.GetAccountsUseCase
 import com.phi.nance.domain.usecase.GetActiveRecurringBillsUseCase
 import com.phi.nance.domain.usecase.GetFriendsUseCase
+import com.phi.nance.domain.usecase.GetLevelProgressUseCase
+import com.phi.nance.domain.usecase.GetStreakUseCase
 import com.phi.nance.domain.usecase.GetTransactionsUseCase
 import com.phi.nance.domain.usecase.GetUpcomingRecurringBillsUseCase
 import com.phi.nance.domain.usecase.ParseQuickEntryUseCase
+import com.phi.nance.domain.usecase.PerformDailyCheckInUseCase
 import com.phi.nance.domain.usecase.UpdateTransactionUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -74,7 +84,13 @@ data class HomeUiState(
     val upcomingBills: List<RecurringBill> = emptyList(),
     val categorizedTransactions: List<Pair<Transaction, ExpenseCategory>> = emptyList(),
     val nonUsefulSpend: Double = 0.0,
-    val usefulSpend: Double = 0.0
+    val usefulSpend: Double = 0.0,
+    // Gamification
+    val userProfile: UserProfile = UserProfile(),
+    val streakData: StreakData = StreakData(),
+    val todaysCheckIn: DailyCheckIn? = null,
+    val recentAchievements: List<Achievement> = emptyList(),
+    val pendingRewards: List<LevelUpReward> = emptyList()
 )
 
 class HomeViewModel(
@@ -91,7 +107,12 @@ class HomeViewModel(
     private val calculateSavingsProjection: CalculateSavingsProjectionUseCase,
     private val categorizeExpense: CategorizeExpenseUseCase,
     private val getUpcomingBills: GetUpcomingRecurringBillsUseCase,
-    private val getActiveBills: GetActiveRecurringBillsUseCase
+    private val getActiveBills: GetActiveRecurringBillsUseCase,
+    private val performDailyCheckInUseCase: PerformDailyCheckInUseCase,
+    private val checkAchievementsUseCase: CheckAchievementsUseCase,
+    private val getStreakUseCase: GetStreakUseCase,
+    private val getLevelProgressUseCase: GetLevelProgressUseCase,
+    private val gamificationRepository: com.phi.nance.domain.repository.GamificationRepository
 ) : ViewModel() {
 
     private val _quickEntryText      = MutableStateFlow("")
@@ -151,6 +172,36 @@ class HomeViewModel(
         AdvancedData(fh, sp, ub, ab)
     }
 
+    // Flow 6: gamification (5 flows)
+    private val gamificationFlow = combine(
+        gamificationRepository.userProfile,
+        gamificationRepository.streakData,
+        gamificationRepository.achievements,
+        gamificationRepository.dailyCheckIns,
+        gamificationRepository.pendingRewards
+    ) { profile: UserProfile, streak: StreakData, achievements: List<Achievement>, checkIns: List<DailyCheckIn>, rewards: List<LevelUpReward> ->
+        GamificationData(profile, streak, achievements, checkIns, rewards)
+    }
+
+    // Combine core flows (5 flows max)
+    private val coreFlows = combine(
+        txnsPrefsFlow,
+        quickEntryFlow,
+        friendsFlow,
+        accountsFlow,
+        advancedFlow
+    ) { txnsPrefs, quickEntry, friends, accounts, advanced ->
+        CoreData(txnsPrefs, quickEntry, friends, accounts, advanced)
+    }
+
+    data class CoreData(
+        val txnsPrefs: Pair<List<Transaction>, UserPreferences>,
+        val quickEntry: Triple<String, String?, String?>,
+        val friends: List<Friend>,
+        val accounts: Triple<List<Account>, Long, Long>,
+        val advanced: AdvancedData
+    )
+
     data class AdvancedData(
         val financialHealth: FinancialHealth?,
         val savingsProjection: SavingsProjection?,
@@ -158,21 +209,31 @@ class HomeViewModel(
         val activeBills: List<RecurringBill>
     )
 
-    // Now combine the 5 flows (txnsPrefs, quickEntry, friends, accounts, advanced)
+    data class GamificationData(
+        val userProfile: UserProfile,
+        val streakData: StreakData,
+        val achievements: List<Achievement>,
+        val dailyCheckIns: List<DailyCheckIn>,
+        val pendingRewards: List<LevelUpReward>
+    )
+
+    // Now combine coreFlows with gamificationFlow (2 flows = OK)
     val uiState: StateFlow<HomeUiState> = combine(
-        txnsPrefsFlow,
-        quickEntryFlow,
-        friendsFlow,
-        accountsFlow,
-        advancedFlow
-    ) { txnsPrefs, quickEntry, friends, accounts, advanced ->
-        val (txns, prefs) = txnsPrefs
-        val (quickText, quickError, snackbar) = quickEntry
-        val (accountsList, selectedAccountId, quickEntryAccountId) = accounts
-        val financialHealth = advanced.financialHealth
-        val savingsProjection = advanced.savingsProjection
-        val upcomingBills = advanced.upcomingBills
-        val activeBills = advanced.activeBills
+        coreFlows,
+        gamificationFlow
+    ) { core, gamification ->
+        val (txns, prefs) = core.txnsPrefs
+        val (quickText, quickError, snackbar) = core.quickEntry
+        val (accountsList, selectedAccountId, quickEntryAccountId) = core.accounts
+        val financialHealth = core.advanced.financialHealth
+        val savingsProjection = core.advanced.savingsProjection
+        val upcomingBills = core.advanced.upcomingBills
+        val activeBills = core.advanced.activeBills
+        val userProfile = gamification.userProfile
+        val streakData = gamification.streakData
+        val achievements = gamification.achievements
+        val dailyCheckIns = gamification.dailyCheckIns
+        val pendingRewards = gamification.pendingRewards
 
         val now = System.currentTimeMillis()
         val cal = Calendar.getInstance()
@@ -259,11 +320,6 @@ class HomeViewModel(
                 add(DashboardInsight("Daily avg (month)", formatAmt(monthlyExpenses / monthDays)))
             }
             
-            // Add financial health insight
-            financialHealth?.let { health ->
-                add(DashboardInsight("Financial Health", "${health.score}/100 (${health.grade.label})"))
-            }
-            
             // Add savings potential insight
             savingsProjection?.let { projection ->
                 val bestProjection = projection.projections.maxByOrNull { it.reductionPercent }
@@ -273,6 +329,7 @@ class HomeViewModel(
             }
         }
 
+        val friends = core.friends
         val active   = friends.filter { !it.settled }
         val owedToMe = active.filter { it.amountOwed > 0 }.sumOf {  it.amountOwed }
         val iOwe     = active.filter { it.amountOwed < 0 }.sumOf { -it.amountOwed }
@@ -318,7 +375,18 @@ class HomeViewModel(
             upcomingBills      = upcomingBills,
             categorizedTransactions = categorizedTransactions,
             nonUsefulSpend     = nonUsefulSpend,
-            usefulSpend        = usefulSpend
+            usefulSpend        = usefulSpend,
+            userProfile        = userProfile,
+            streakData         = streakData,
+            todaysCheckIn      = dailyCheckIns.firstOrNull { 
+                val cal = java.util.Calendar.getInstance()
+                cal.timeInMillis = it.date
+                val today = java.util.Calendar.getInstance()
+                cal.get(java.util.Calendar.YEAR) == today.get(java.util.Calendar.YEAR) &&
+                cal.get(java.util.Calendar.DAY_OF_YEAR) == today.get(java.util.Calendar.DAY_OF_YEAR)
+            },
+            recentAchievements = achievements.filter { it.isUnlocked }.takeLast(5).reversed(),
+            pendingRewards     = pendingRewards
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 
@@ -345,6 +413,24 @@ class HomeViewModel(
     fun onQuickEntryChange(text: String) {
         _quickEntryText.value = text
         _quickEntryError.value = null
+    }
+
+    fun performDailyCheckIn() {
+        viewModelScope.launch {
+            performDailyCheckInUseCase()
+        }
+    }
+
+    fun checkAndUnlockAchievements() {
+        viewModelScope.launch {
+            checkAchievementsUseCase()
+        }
+    }
+
+    fun checkLevelUp() {
+        viewModelScope.launch {
+            getLevelProgressUseCase()
+        }
     }
 
     fun submitQuickEntry() {

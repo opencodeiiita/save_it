@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,6 +76,12 @@ import com.phi.nance.domain.model.Recurrence
 import com.phi.nance.ui.theme.PhiBlue
 import com.phi.nance.ui.theme.PhiBlueAccent
 import com.phi.nance.ui.theme.PhiShimmer
+import com.phi.nance.ui.theme.GlassElevation
+import com.phi.nance.ui.theme.LiquidGlassCard
+import com.phi.nance.ui.theme.LiquidGlassSpec
+import com.phi.nance.ui.theme.LiquidGlassStyles
+import com.phi.nance.ui.theme.SemanticColors
+import com.phi.nance.ui.theme.Spacing
 import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -222,6 +229,7 @@ fun BillsScreen(
                         // Bills list
                         LazyColumn(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = 160.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             items(uiState.bills) { bill ->
@@ -241,7 +249,10 @@ fun BillsScreen(
         // Floating Action Button
         FloatingActionButton(
             onClick = viewModel::showAddBillSheet,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 16.dp, bottom = 92.dp),
             containerColor = PhiBlueAccent
         ) {
             Icon(
@@ -313,10 +324,14 @@ fun BillCard(
     val isOverdue = bill.isOverdue()
     val daysLeft = bill.daysUntilDue()
     
-    val cardColor = when {
-        isOverdue -> MaterialTheme.colorScheme.errorContainer
-        daysLeft <= 3 -> MaterialTheme.colorScheme.tertiaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    val glassSpec = when {
+        isOverdue -> LiquidGlassStyles.elevated.copy(
+            tintColor = SemanticColors.error
+        )
+        daysLeft <= 3 -> LiquidGlassStyles.elevated.copy(
+            tintColor = MaterialTheme.colorScheme.tertiary
+        )
+        else -> LiquidGlassStyles.card
     }
     
     val textColor = when {
@@ -325,14 +340,13 @@ fun BillCard(
         else -> MaterialTheme.colorScheme.onSurface
     }
     
-    Card(
+    LiquidGlassCard(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = cardColor),
-        shape = RoundedCornerShape(16.dp)
+        spec = glassSpec,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -557,15 +571,12 @@ private fun formatAmount(value: Double): String {
 
 @Composable
 private fun SummaryCard(label: String, amount: String, color: Color, prefix: String) {
-    Card(
+    LiquidGlassCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = color.copy(alpha = 0.15f)
-        ),
-        shape = RoundedCornerShape(16.dp)
+        spec = LiquidGlassStyles.card.copy(tintColor = color),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = color)

@@ -23,10 +23,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -57,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.phi.nance.data.datastore.AccentColor
 import com.phi.nance.data.datastore.SUPPORTED_CURRENCIES
+import com.phi.nance.data.datastore.currencySymbol
 import com.phi.nance.data.datastore.ThemeMode
 import org.koin.androidx.compose.koinViewModel
 
@@ -102,7 +110,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = koinViewModel()) {
                             FilterChip(
                                 selected = prefs.currency == currency,
                                 onClick  = { viewModel.updateCurrency(currency) },
-                                label    = { Text(currency) }
+                                label    = { Text("${currencySymbol(currency)} $currency") }
                             )
                         }
                     }
@@ -184,19 +192,19 @@ fun SettingsScreen(viewModel: SettingsViewModel = koinViewModel()) {
                     )
                     Spacer(Modifier.height(8.dp))
                     CapField(
-                        label   = "Daily cap (${prefs.currency})",
+                        label   = "Daily cap (${currencySymbol(prefs.currency)} ${prefs.currency})",
                         current = prefs.dailyCap,
                         onSave  = viewModel::updateDailyCap
                     )
                     Spacer(Modifier.height(8.dp))
                     CapField(
-                        label   = "Yearly cap (${prefs.currency})",
+                        label   = "Yearly cap (${currencySymbol(prefs.currency)} ${prefs.currency})",
                         current = prefs.yearlyCap,
                         onSave  = viewModel::updateYearlyCap
                     )
                     Spacer(Modifier.height(8.dp))
                     CapField(
-                        label   = "Monthly cap (${prefs.currency})",
+                        label   = "Monthly cap (${currencySymbol(prefs.currency)} ${prefs.currency})",
                         current = prefs.monthlyCap,
                         onSave  = viewModel::updateMonthlyCap
                     )
@@ -222,6 +230,90 @@ fun SettingsScreen(viewModel: SettingsViewModel = koinViewModel()) {
                                     )
                                 }
                             ) { Text("Open") }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    )
+                }
+            }
+
+            // FAQs Section
+            item {
+                val faqs = listOf(
+                    "How does Quick Entry work?" to "Type an amount, description, and optional #category (like '120 coffee #food' or '+5000 salary #income') and tap the arrow to log instantly.",
+                    "How does AI Spend Analysis work?" to "Save.it classifies expenses on-device into Essential (groceries, utilities, transport, health) and Non-Essential (cafes, shopping, subscriptions) to highlight where you can save.",
+                    "How do I export & email reports?" to "Open the Insights tab, pick Weekly, Monthly, or Yearly, then tap Download PDF to save to Downloads or Send Gmail to email the report with graphs.",
+                    "How do Daily & Monthly Caps work?" to "Set your spending limits above. The Safe-to-Spend dial on Home tracks your remaining daily budget and warns you when approaching 90%.",
+                    "Is my financial data private?" to "Yes. All transactions, preferences, and AI analysis run 100% locally on your device with zero cloud tracking."
+                )
+                SettingsSection(title = "FAQs") {
+                    faqs.forEachIndexed { idx, (q, a) ->
+                        var expanded by remember { mutableStateOf(false) }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { expanded = !expanded }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = q,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            AnimatedVisibility(visible = expanded) {
+                                Text(
+                                    text = a,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
+                            }
+                        }
+                        if (idx < faqs.lastIndex) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        }
+                    }
+                }
+            }
+
+            // Share the app
+            item {
+                SettingsSection(title = "Share & Support") {
+                    ListItem(
+                        headlineContent   = { Text("Share Save.it") },
+                        supportingContent = {
+                            Text(
+                                "Invite friends to track expenses & maximize savings with Liquid Glass UI.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        },
+                        trailingContent   = {
+                            TextButton(
+                                onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Check out Save.it — Smart Liquid Ledger")
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "Track expenses effortlessly, analyze non-essential spend with AI, and export visual PDF reports with Save.it!"
+                                        )
+                                    }
+                                    context.startActivity(Intent.createChooser(shareIntent, "Share Save.it"))
+                                }
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
+                                Text("Share")
+                            }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                     )

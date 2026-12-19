@@ -1,6 +1,6 @@
 package com.phi.nance.domain.usecase
 
-import com.phi.nance.data.repository.RecurringBillRepository
+import com.phi.nance.domain.repository.RecurringBillRepository
 import com.phi.nance.domain.model.RecurringBill
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject

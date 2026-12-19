@@ -4,6 +4,7 @@ import com.phi.nance.data.local.dao.RecurringBillDao
 import com.phi.nance.data.local.entity.RecurringBillEntity
 import com.phi.nance.domain.model.RecurringBill
 import com.phi.nance.domain.model.Recurrence
+import com.phi.nance.domain.repository.RecurringBillRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject

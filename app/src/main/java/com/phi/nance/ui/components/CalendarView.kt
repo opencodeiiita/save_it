@@ -18,10 +18,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +45,10 @@ import androidx.compose.ui.unit.sp
 import com.phi.nance.domain.model.RecurringBill
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.TransactionType
+import com.phi.nance.ui.theme.LiquidGlassCard
+import com.phi.nance.ui.theme.LiquidGlassStyles
+import com.phi.nance.ui.theme.SemanticColors
+import com.phi.nance.ui.theme.Spacing
 import java.util.Calendar
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -51,6 +61,7 @@ fun CalendarView(
     onDateClick: (Long) -> Unit,
     transactions: List<Transaction>,
     bills: List<RecurringBill>,
+    onMonthChange: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val cal = Calendar.getInstance()
@@ -96,40 +107,65 @@ fun CalendarView(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(20.dp)
     ) {
-        // Month header
-        Row(
+        LiquidGlassCard(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            spec = LiquidGlassStyles.sheet.copy(cornerRadius = 20.dp),
         ) {
-            Text(
-                "${monthNames[currentMonth]} $currentYear",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        
-        Spacer(Modifier.height(16.dp))
-        
-        // Weekday headers
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { day ->
-                Text(
-                    day,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f, fill = true).padding(vertical = 4.dp)
-                )
-            }
-        }
+            Column(modifier = Modifier.padding(Spacing.md)) {
+                // Month header with prev/next/today controls
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${monthNames[currentMonth]} $currentYear",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { onMonthChange(System.currentTimeMillis()) }) {
+                            Text("Today", style = MaterialTheme.typography.labelMedium)
+                        }
+                        IconButton(onClick = {
+                            val prevCal = Calendar.getInstance().apply {
+                                timeInMillis = selectedDate
+                                add(Calendar.MONTH, -1)
+                            }
+                            onMonthChange(prevCal.timeInMillis)
+                        }) {
+                            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
+                        }
+                        IconButton(onClick = {
+                            val nextCal = Calendar.getInstance().apply {
+                                timeInMillis = selectedDate
+                                add(Calendar.MONTH, 1)
+                            }
+                            onMonthChange(nextCal.timeInMillis)
+                        }) {
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
+                        }
+                    }
+                }
+                
+                Spacer(Modifier.height(16.dp))
+                
+                // Weekday headers
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { day ->
+                        Text(
+                            day,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f, fill = true).padding(vertical = 4.dp)
+                        )
+                    }
+                }
         
         Spacer(Modifier.height(8.dp))
         
@@ -243,19 +279,21 @@ fun CalendarView(
                     }
                 }
             }
+            }
+            
+            Spacer(Modifier.height(16.dp))
+            
+            // Legend
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                LegendItem(color = MaterialTheme.colorScheme.tertiary, label = "Income")
+                LegendItem(color = MaterialTheme.colorScheme.error, label = "Expense")
+                LegendItem(color = MaterialTheme.colorScheme.tertiary, label = "Bill due", isBill = true)
+                LegendItem(color = MaterialTheme.colorScheme.error, label = "Overdue", isBill = true)
+            }
         }
-        
-        Spacer(Modifier.height(16.dp))
-        
-        // Legend
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            LegendItem(color = MaterialTheme.colorScheme.tertiary, label = "Income")
-            LegendItem(color = MaterialTheme.colorScheme.error, label = "Expense")
-            LegendItem(color = MaterialTheme.colorScheme.tertiary, label = "Bill due", isBill = true)
-            LegendItem(color = MaterialTheme.colorScheme.error, label = "Overdue", isBill = true)
         }
     }
 }
@@ -346,15 +384,12 @@ fun DayDetailView(
 
 @Composable
 private fun SummaryCard(label: String, amount: String, color: Color, prefix: String) {
-    Card(
+    LiquidGlassCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = color.copy(alpha = 0.15f)
-        ),
-        shape = RoundedCornerShape(16.dp)
+        spec = LiquidGlassStyles.card.copy(tintColor = color),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = color)
@@ -369,15 +404,15 @@ private fun BillListItem(bill: RecurringBill) {
     val isOverdue = bill.isOverdue()
     val daysLeft = bill.daysUntilDue()
     
-    Card(
+    LiquidGlassCard(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isOverdue) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow
+        spec = LiquidGlassStyles.card.copy(
+            tintColor = if (isOverdue) SemanticColors.error else Color.Unspecified,
+            backgroundOpacity = if (isOverdue) 0.25f else 0.12f
         ),
-        shape = RoundedCornerShape(12.dp)
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(Spacing.md),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -407,13 +442,15 @@ private fun BillListItem(bill: RecurringBill) {
 private fun TransactionListItem(transaction: Transaction) {
     val isExpense = transaction.type == TransactionType.EXPENSE
     
-    Card(
+    LiquidGlassCard(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        shape = RoundedCornerShape(12.dp)
+        spec = LiquidGlassStyles.card.copy(
+            tintColor = if (isExpense) SemanticColors.error else SemanticColors.success,
+            backgroundOpacity = 0.12f
+        ),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(Spacing.md),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {

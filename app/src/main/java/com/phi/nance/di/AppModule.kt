@@ -3,10 +3,12 @@ package com.phi.nance.di
 import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.data.repository.AccountRepositoryImpl
 import com.phi.nance.data.repository.FriendRepositoryImpl
+import com.phi.nance.data.repository.GamificationRepositoryImpl
 import com.phi.nance.data.repository.RecurringBillRepositoryImpl
 import com.phi.nance.data.repository.TransactionRepositoryImpl
 import com.phi.nance.domain.repository.AccountRepository
 import com.phi.nance.domain.repository.FriendRepository
+import com.phi.nance.domain.repository.GamificationRepository
 import com.phi.nance.domain.repository.RecurringBillRepository
 import com.phi.nance.domain.repository.TransactionRepository
 import com.phi.nance.domain.usecase.AddAccountUseCase
@@ -16,6 +18,7 @@ import com.phi.nance.domain.usecase.AddTransactionUseCase
 import com.phi.nance.domain.usecase.CalculateFinancialHealthUseCase
 import com.phi.nance.domain.usecase.CalculateSavingsProjectionUseCase
 import com.phi.nance.domain.usecase.CategorizeExpenseUseCase
+import com.phi.nance.domain.usecase.CheckAchievementsUseCase
 import com.phi.nance.domain.usecase.DeleteAccountUseCase
 import com.phi.nance.domain.usecase.DeleteRecurringBillByIdUseCase
 import com.phi.nance.domain.usecase.DeleteRecurringBillUseCase
@@ -24,11 +27,14 @@ import com.phi.nance.domain.usecase.DetectRecurringBillsUseCase
 import com.phi.nance.domain.usecase.GetAccountsUseCase
 import com.phi.nance.domain.usecase.GetActiveRecurringBillsUseCase
 import com.phi.nance.domain.usecase.GetFriendsUseCase
+import com.phi.nance.domain.usecase.GetLevelProgressUseCase
 import com.phi.nance.domain.usecase.GetRecurringBillsUseCase
+import com.phi.nance.domain.usecase.GetStreakUseCase
 import com.phi.nance.domain.usecase.GetTransactionsUseCase
 import com.phi.nance.domain.usecase.GetUpcomingRecurringBillsUseCase
 import com.phi.nance.domain.usecase.MarkRecurringBillPaidUseCase
 import com.phi.nance.domain.usecase.ParseQuickEntryUseCase
+import com.phi.nance.domain.usecase.PerformDailyCheckInUseCase
 import com.phi.nance.domain.usecase.SettleFriendDebtUseCase
 import com.phi.nance.domain.usecase.UpdateRecurringBillUseCase
 import com.phi.nance.domain.usecase.UpdateTransactionUseCase
@@ -54,6 +60,7 @@ val appModule = module {
     single<FriendRepository> { FriendRepositoryImpl(get()) }
     single<AccountRepository> { AccountRepositoryImpl(get()) }
     single<RecurringBillRepository> { RecurringBillRepositoryImpl(get()) as RecurringBillRepository }
+    single<GamificationRepository> { GamificationRepositoryImpl(get()) }
 
     // Use cases
     factory { ParseQuickEntryUseCase() }
@@ -79,13 +86,19 @@ val appModule = module {
     factory { MarkRecurringBillPaidUseCase(get()) }
     factory { DetectRecurringBillsUseCase(get()) }
     
+    // Gamification
+    factory { PerformDailyCheckInUseCase(get()) }
+    factory { CheckAchievementsUseCase(get()) }
+    factory { GetStreakUseCase(get()) }
+    factory { GetLevelProgressUseCase(get()) }
+
     // AI/ML
     factory { CategorizeExpenseUseCase() }
     factory { CalculateFinancialHealthUseCase(get(), get(), get()) }
     factory { CalculateSavingsProjectionUseCase(get(), get()) }
 
     // ViewModels
-    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { TransactionsViewModel(get(), get(), get()) }
     viewModel { AnalyticsViewModel(get(), get()) }
     viewModel { SettingsViewModel(get()) }

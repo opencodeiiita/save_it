@@ -31,11 +31,7 @@ data class BottomNavItem(
 )
 
 val bottomNavItems = listOf(
-    BottomNavItem(Screen.Home,         "Home",    Icons.Default.Home),
-    BottomNavItem(Screen.Transactions, "Log",     Icons.Default.Receipt),
-    BottomNavItem(Screen.Analytics,    "Stats",   Icons.Default.Analytics),
-    BottomNavItem(Screen.Calendar,     "Calendar", Icons.Default.CalendarMonth),
-    BottomNavItem(Screen.Bills,        "Bills",   Icons.Default.ReceiptLong),
-    BottomNavItem(Screen.Friends,      "Friends", Icons.Default.People),
-    BottomNavItem(Screen.Settings,     "Settings", Icons.Default.Settings),
+    BottomNavItem(Screen.Home,      "Home",     Icons.Default.Home),
+    BottomNavItem(Screen.Calendar,  "Calendar", Icons.Default.CalendarMonth),
+    BottomNavItem(Screen.Analytics, "Insights", Icons.Default.Analytics),
 )
