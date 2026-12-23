@@ -34,5 +34,5 @@ Users cannot use the **Friends & IOUs** feature at all from the UI. Adding frien
 - **Tested Commit Hash:** `f915fcd` (`f915fcd37078fda0c35fca448c078788020337cb` on `upstream/main`)
 
 ### 10. Proof of Discovery
-- **Screen Recording:** `<paste GitHub uploaded link of friends_iou_bug.mp4 here>`
-- **Screenshot:** `<paste GitHub uploaded link of friends_bug_screen.png here>`
+- **Screen Recording (`friends_iou_bug.mp4`):** https://github.com/user-attachments/assets/c6e7ff43-10e6-46bc-9a7a-9094475dda7d
+- **Screenshot (`friends_bug_screen.png`):** https://github.com/user-attachments/assets/f501fdf9-31d7-4b78-80d1-7f96856de576
