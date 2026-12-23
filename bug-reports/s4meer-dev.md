@@ -1,37 +1,40 @@
 # Bug Report — s4meer-dev
 
 ### 1. Bug Title
-No Add IOU button on Friends & IOUs screen
+Add IOU button missing from the Friends & IOUs screen
 
 ### 2. Bug Description
-When I open the **Friends & IOUs** screen from the Home screen, it shows the message **"No IOUs yet"** and **"Tap + Add IOU to get started"**. However, there is no `+` button or Floating Action Button anywhere on the screen, so it is not possible to add a new friend or IOU.
+When I open the **Friends & IOUs** screen from the Home page, it displays the messages **"No IOUs yet"** and **"Tap + Add IOU to get started"**. But there is no `+` button or FAB visible on the screen. Because of this, users have no way to add friends or create new IOUs.
 
 ### 3. Steps to Reproduce
-1. Open the **save_it** app (after completing onboarding) so you are on the Home screen.
-2. Tap the **Friends** shortcut card on the Home screen.
-3. On the **Friends & IOUs** screen, look for the `+ Add IOU` button or try scrolling/tapping around the screen to add an IOU.
+1. Open the **save_it** app and complete the onboarding process.
+2. Go to the Home screen and tap the **Friends** shortcut.
+3. Once the Friends & IOUs screen opens, look for the `+ Add IOU` button.
+4. Notice that no button is available to add a friend or IOU.
 
 ### 4. Expected Behaviour
-A `+ Add IOU` button or Floating Action Button should appear on the **Friends & IOUs** screen. Tapping it should open the `AddFriendSheet` bottom sheet so the user can add a friend and track what they owe or are owed.
+The Friends & IOUs screen should have a visible `+ Add IOU` button or Floating Action Button. When tapped, it should open the `AddFriendSheet` bottom sheet, allowing users to add a friend and start tracking their IOUs.
 
 ### 5. Actual Behaviour
-The screen stays on the empty state (*"No IOUs yet"* / *"Tap + Add IOU to get started"*) with no button or FAB visible anywhere, so `AddFriendSheet` can never be opened.
+The screen only shows the empty-state message **"No IOUs yet"** and **"Tap + Add IOU to get started"**, but the actual button is missing. As a result, users cannot open the `AddFriendSheet` or add anything.
 
 ### 6. Impact
-Users cannot use the **Friends & IOUs** feature at all from the UI. Adding friends, tracking IOUs, settling debts, and seeing friend balances on the Home shortcut card all stay unusable.
+This makes the entire Friends & IOUs feature unusable from the app. Users cannot add friends, create IOUs, track pending payments, settle debts, or check their friends' balances.
 
 ### 7. Possible Root Cause
-- In `app/src/main/java/com/phi/nance/ui/screens/friends/FriendsScreen.kt` (around lines 66–75), `FriendsScreen` does not define its own `floatingActionButton` in its `Scaffold`. Instead, it passes `viewModel::showAddSheet` to `onRegisterFabAction` expecting the parent `Scaffold` to show the FAB.
-- In `app/src/main/java/com/phi/nance/ui/navigation/NavGraph.kt` (around lines 129–148 and line 181), the parent `Scaffold` has no `floatingActionButton`, and line 181 calls `FriendsScreen(onRegisterFabAction = {})` with an empty lambda, so the add-IOU action is never wired or rendered.
-- `app/src/main/java/com/phi/nance/ui/screens/home/HomeSections.kt` (around line 381) exposes the **Friends** shortcut card on Home, which navigates users straight into this screen.
+- In `FriendsScreen.kt` (around lines 66–75), the screen passes `viewModel::showAddSheet` through `onRegisterFabAction` instead of displaying its own Floating Action Button.
+- In `NavGraph.kt` (around lines 129–148), the parent Scaffold does not define a `floatingActionButton`. Also, around line 181, `FriendsScreen` is called with an empty callback `{}`, so the Add IOU action is never connected.
+- In `HomeSections.kt` (around line 381), the Friends shortcut is available on the Home screen and takes users directly to the Friends & IOUs screen, where the button is missing.
 
 ### 8. Suggested Solution
-- Render a `FloatingActionButton` (calling `viewModel::showAddSheet`) directly inside `FriendsScreen`'s own `Scaffold`, or store the callback from `onRegisterFabAction` in `NavGraph` and render a `floatingActionButton` inside `NavGraph`'s `Scaffold` whenever it is non-null.
+The simplest fix would be to add a Floating Action Button directly inside the `FriendsScreen` Scaffold and connect it to `viewModel::showAddSheet`.
+
+Another option is to properly connect `onRegisterFabAction` in `NavGraph` and use the parent Scaffold to display the FAB whenever the Friends screen is open.
 
 ### 9. Testing Environment
-- **Device / Emulator:** OPPO CPH2527 (Physical Phone)
+- **Device / Emulator:** OPPO CPH2527 (Physical Device)
 - **Android Version:** Android 15 (API 35)
-- **Tested Commit Hash:** `f915fcd` (`f915fcd37078fda0c35fca448c078788020337cb` on `upstream/main`)
+- **Tested Commit:** `f915fcd` (`f915fcd37078fda0c35fca448c078788020337cb` on `upstream/main`)
 
 ### 10. Proof of Discovery
 - **Screen Recording (`friends_iou_bug.mp4`):** https://github.com/user-attachments/assets/c6e7ff43-10e6-46bc-9a7a-9094475dda7d
