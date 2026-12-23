@@ -37,6 +37,7 @@ import com.phi.nance.ui.screens.transactions.TransactionsViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
+import com.phi.nance.ui.screens.budget.BudgetViewModel
 
 val appModule = module {
     // DataStore
@@ -76,4 +77,5 @@ val appModule = module {
     viewModel { AddTransactionViewModel(get(), get(), get()) }
     viewModel { FriendsViewModel(get(), get(), get()) }
     viewModel { BoardingViewModel(get(), get()) }
+    viewModel { BudgetViewModel(get(), get(), get(), get(), get()) }
 }
