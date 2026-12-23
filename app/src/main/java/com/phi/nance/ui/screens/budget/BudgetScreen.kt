@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,12 +39,19 @@ fun BudgetScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var showEditor by remember(state.selectedMonth) {
+    var showEditor by rememberSaveable(state.selectedMonth) {
         mutableStateOf(false)
     }
 
-    var editingBudget by remember(state.selectedMonth) {
-        mutableStateOf<Budget?>(null)
+    var editingBudgetId by rememberSaveable(state.selectedMonth) {
+        mutableStateOf<Long?>(null)
+    }
+
+    val editingBudget = state.progress?.let { progress ->
+        val budgets = listOfNotNull(progress.overall?.budget) +
+            progress.categoryProgress.map { it.budget }
+
+        budgets.firstOrNull { it.id == editingBudgetId }
     }
 
     var deletingBudget by remember(state.selectedMonth) {
@@ -135,7 +143,7 @@ fun BudgetScreen(
                                 Button(
                                     onClick = {
                                         viewModel.clearActionError()
-                                        editingBudget = null
+                                        editingBudgetId = null
                                         showEditor = true
                                     },
                                     enabled = !state.isSaving,
@@ -157,8 +165,8 @@ fun BudgetScreen(
                                         enabled = !state.isSaving,
                                         onEdit = {
                                             viewModel.clearActionError()
-                                            editingBudget =
-                                                progress.overall.budget
+                                            editingBudgetId =
+                                                progress.overall.budget.id
                                             showEditor = true
                                         },
                                         onDelete = {
@@ -226,8 +234,8 @@ fun BudgetScreen(
                                     enabled = !state.isSaving,
                                     onEdit = {
                                         viewModel.clearActionError()
-                                        editingBudget =
-                                            categoryProgress.budget
+                                        editingBudgetId =
+                                            categoryProgress.budget.id
                                         showEditor = true
                                     },
                                     onDelete = {
@@ -252,7 +260,7 @@ fun BudgetScreen(
             }
         }
 
-        if (showEditor) {
+        if (showEditor && (editingBudgetId == null || editingBudget != null)) {
             BudgetEditorDialog(
                 budget = editingBudget,
                 currency = state.currency,

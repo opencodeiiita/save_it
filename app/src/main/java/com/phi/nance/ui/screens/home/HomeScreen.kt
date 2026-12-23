@@ -40,9 +40,6 @@ import com.phi.nance.ui.theme.LedgerTheme
 import com.phi.nance.ui.theme.HandwrittenFont
 import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
-import androidx.compose.material3.OutlinedButton
-import com.phi.nance.ui.theme.HandwrittenFont
-import androidx.compose.ui.unit.sp
 
 /** From this width on, the summary and the transactions sit side by side. */
 private val TwoPaneMinWidth = 720.dp

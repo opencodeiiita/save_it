@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -23,13 +24,13 @@ fun BudgetEditorDialog(
     onClearError: () -> Unit,
     onSave: (String, Category?) -> Unit
 ) {
-    var amount by remember(budget) {
+    var amount by rememberSaveable(budget?.id) {
         mutableStateOf(
             budget?.amount?.toBigDecimal()?.toPlainString() ?: ""
         )
     }
 
-    var category by remember(budget) {
+    var category by rememberSaveable(budget?.id) {
         mutableStateOf(budget?.category)
     }
 
