@@ -2,7 +2,7 @@ package com.phi.nance.ui.screens.budget
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.phi.nance.data.datastore.PreferencesDataStore
+import kotlinx.coroutines.flow.Flow
 import com.phi.nance.domain.model.AmountInput
 import com.phi.nance.domain.model.Budget
 import com.phi.nance.domain.model.Category
@@ -60,7 +60,7 @@ class BudgetViewModel(
     private val addBudgetUseCase: AddBudgetUseCase,
     private val updateBudgetUseCase: UpdateBudgetUseCase,
     private val deleteBudgetUseCase: DeleteBudgetUseCase,
-    private val preferencesDataStore: PreferencesDataStore
+    private val currencyFlow: Flow<String>
 ) : ViewModel() {
 
     private data class MonthRequest(
@@ -89,13 +89,13 @@ class BudgetViewModel(
                                 request.month.year,
                                 request.month.month
                             ),
-                            preferencesDataStore.userPreferences
-                        ) { progress, preferences ->
+                            currencyFlow
+                        ) { progress, currency ->
 
                             BudgetUiState(
                                 selectedMonth = request.month,
                                 progress = progress,
-                                currency = preferences.currency,
+                                currency = currency,
                                 isLoading = false
                             )
                         }
