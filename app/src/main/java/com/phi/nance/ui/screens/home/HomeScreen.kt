@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,6 +37,8 @@ import com.phi.nance.ui.components.EmptyTransactionsState
 import com.phi.nance.ui.components.QuickEntryBar
 import com.phi.nance.ui.theme.Ledger
 import com.phi.nance.ui.theme.LedgerTheme
+import com.phi.nance.ui.theme.HandwrittenFont
+import androidx.compose.ui.unit.sp
 import org.koin.androidx.compose.koinViewModel
 
 /** From this width on, the summary and the transactions sit side by side. */
@@ -48,6 +51,7 @@ fun HomeScreen(
     onNavigateToTransactions: () -> Unit = {},
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToFriends: () -> Unit = {},
+    onNavigateToBudget: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,6 +90,21 @@ fun HomeScreen(
                 onSetLimit      = onNavigateToSettings
             )
         }
+        item(key = "budgets") {
+            OutlinedButton(
+                onClick = onNavigateToBudget,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Monthly Budgets",
+                    fontFamily = HandwrittenFont,
+                    fontSize = 20.sp
+                )
+            }
+        }
+
         item(key = "shortcuts") {
             ShortcutRow(
                 owedToMe       = uiState.totalOwedToMe,

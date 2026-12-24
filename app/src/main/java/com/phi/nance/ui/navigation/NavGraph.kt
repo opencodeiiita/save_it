@@ -71,6 +71,7 @@ import com.phi.nance.ui.screens.analytics.AnalyticsScreen
 import com.phi.nance.ui.screens.boarding.BoardingScreen
 import com.phi.nance.ui.screens.friends.FriendsScreen
 import com.phi.nance.ui.screens.home.HomeScreen
+import com.phi.nance.ui.screens.budget.BudgetScreen
 import com.phi.nance.ui.screens.settings.SettingsScreen
 import com.phi.nance.ui.screens.transactions.TransactionsScreen
 import androidx.compose.foundation.background
@@ -171,10 +172,18 @@ fun NavGraph() {
                 }
                 composable<Screen.Home> {
                     HomeScreen(
+                        onNavigateToBudget = {
+                            navController.navigate(Screen.Budget)
+                        },
                         onNavigateToSettings     = { navController.navigate(Screen.Settings) },
                         onNavigateToTransactions = { navController.navigate(Screen.Transactions) },
                         onNavigateToAnalytics    = { navController.navigate(Screen.Analytics) },
                         onNavigateToFriends      = { navController.navigate(Screen.Friends) }
+                    )
+                }
+                composable<Screen.Budget> {
+                    BudgetScreen(
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable<Screen.Transactions>   {
