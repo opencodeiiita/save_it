@@ -30,6 +30,7 @@ import com.phi.nance.domain.usecase.GetMonthlyBudgetProgressUseCase
 import com.phi.nance.domain.usecase.GetSavingsGoalContributionsUseCase
 import com.phi.nance.domain.usecase.GetSavingsGoalProgressUseCase
 import com.phi.nance.domain.usecase.GetSavingsGoalsUseCase
+import com.phi.nance.domain.usecase.GetSpendingTrendsUseCase
 import com.phi.nance.domain.usecase.GetTransactionsUseCase
 import com.phi.nance.domain.usecase.ParseQuickEntryUseCase
 import com.phi.nance.domain.usecase.SettleFriendDebtUseCase
@@ -90,6 +91,7 @@ val appModule = module {
     factory { DeleteSavingsContributionUseCase(get()) }
     factory { GetSavingsGoalContributionsUseCase(get()) }
     factory { GetSavingsGoalProgressUseCase(get()) }
+    factory { GetSpendingTrendsUseCase(get()) }
 
     // ViewModels
     viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
