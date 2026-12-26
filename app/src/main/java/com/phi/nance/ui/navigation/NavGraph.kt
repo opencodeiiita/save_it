@@ -71,7 +71,10 @@ import com.phi.nance.ui.screens.analytics.AnalyticsScreen
 import com.phi.nance.ui.screens.boarding.BoardingScreen
 import com.phi.nance.ui.screens.friends.FriendsScreen
 import com.phi.nance.ui.screens.home.HomeScreen
+import androidx.navigation.toRoute
 import com.phi.nance.ui.screens.budget.BudgetScreen
+import com.phi.nance.ui.screens.savings.SavingsGoalDetailScreen
+import com.phi.nance.ui.screens.savings.SavingsGoalsScreen
 import com.phi.nance.ui.screens.settings.SettingsScreen
 import com.phi.nance.ui.screens.transactions.TransactionsScreen
 import androidx.compose.foundation.background
@@ -175,6 +178,9 @@ fun NavGraph() {
                         onNavigateToBudget = {
                             navController.navigate(Screen.Budget)
                         },
+                        onNavigateToSavingsGoals = {
+                            navController.navigate(Screen.SavingsGoals)
+                        },
                         onNavigateToSettings     = { navController.navigate(Screen.Settings) },
                         onNavigateToTransactions = { navController.navigate(Screen.Transactions) },
                         onNavigateToAnalytics    = { navController.navigate(Screen.Analytics) },
@@ -183,6 +189,21 @@ fun NavGraph() {
                 }
                 composable<Screen.Budget> {
                     BudgetScreen(
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable<Screen.SavingsGoals> {
+                    SavingsGoalsScreen(
+                        onBack = { navController.popBackStack() },
+                        onGoalClick = { goalId ->
+                            navController.navigate(Screen.SavingsGoalDetail(goalId))
+                        }
+                    )
+                }
+                composable<Screen.SavingsGoalDetail> { backStackEntry ->
+                    val route = backStackEntry.toRoute<Screen.SavingsGoalDetail>()
+                    SavingsGoalDetailScreen(
+                        goalId = route.goalId,
                         onBack = { navController.popBackStack() }
                     )
                 }
