@@ -402,24 +402,37 @@ private fun SavingsGoalCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top
         ) {
             Text(
                 text = "${formatCompletionPercent(progress.completionPercent)} funded",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = savingsStatusColor(progress.status)
+                color = savingsStatusColor(progress.status),
+                maxLines = 1
             )
-            Text(
-                text = if (progress.excessAmount > Money.ZERO) {
-                    "Remaining: ${formatCurrency(0.0, currency)} (${formatCurrency(progress.excessAmount.toDouble(), currency)} excess)"
-                } else {
-                    "Remaining: ${formatCurrency(progress.remainingAmount.toDouble(), currency)}"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (progress.excessAmount > Money.ZERO) colors.income else colors.inkMuted
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Remaining: ${formatCurrency(progress.remainingAmount.toDouble(), currency)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.inkMuted,
+                    textAlign = TextAlign.End
+                )
+                if (progress.excessAmount > Money.ZERO) {
+                    Text(
+                        text = "${formatCurrency(progress.excessAmount.toDouble(), currency)} in excess",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.income,
+                        textAlign = TextAlign.End
+                    )
+                }
+            }
         }
 
         goal.targetDate?.let { deadline ->
