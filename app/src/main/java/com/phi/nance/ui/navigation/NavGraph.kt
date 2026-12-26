@@ -190,7 +190,7 @@ fun NavGraph() {
                     TransactionsScreen(onBack = { navController.popBackStack() })
                 }
                 composable<Screen.Analytics>      { AnalyticsScreen() }
-                composable<Screen.Friends>        { FriendsScreen(onRegisterFabAction = {}) }
+                composable<Screen.Friends>        { FriendsScreen() }
                 composable<Screen.Settings>(
                     enterTransition = {
                         scaleIn(
