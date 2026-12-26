@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -52,6 +55,7 @@ fun HomeScreen(
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToFriends: () -> Unit = {},
     onNavigateToBudget: () -> Unit = {},
+    onNavigateToSavingsGoals: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -99,6 +103,25 @@ fun HomeScreen(
             ) {
                 Text(
                     text = "Monthly Budgets",
+                    fontFamily = HandwrittenFont,
+                    fontSize = 20.sp
+                )
+            }
+        }
+        item(key = "savings_goals") {
+            OutlinedButton(
+                onClick = onNavigateToSavingsGoals,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Savings,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Text(
+                    text = "Savings Goals",
                     fontFamily = HandwrittenFont,
                     fontSize = 20.sp
                 )
