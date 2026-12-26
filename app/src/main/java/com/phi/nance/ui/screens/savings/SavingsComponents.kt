@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.phi.nance.domain.model.SavingsGoalStatus
@@ -176,8 +177,8 @@ internal fun SavingsSummaryCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
             Text(
                 text = "Target: ${formatCurrency(uiState.totalTarget.toDouble(), uiState.currency)}",
@@ -188,7 +189,9 @@ internal fun SavingsSummaryCard(
                 Text(
                     text = statusSummary,
                     style = MaterialTheme.typography.labelLarge,
-                    color = colors.accent
+                    color = colors.accent,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
