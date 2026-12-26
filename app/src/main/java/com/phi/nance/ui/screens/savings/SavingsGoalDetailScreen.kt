@@ -470,7 +470,7 @@ private fun GoalDetailHeroCard(
             color = savingsStatusColor(progress.status)
         )
 
-        HorizontalDivider(color = colors.rule)
+        HorizontalDivider(color = colors.inkMuted.copy(alpha = 0.25f))
 
         Row(
             modifier = Modifier.fillMaxWidth(),

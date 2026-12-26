@@ -114,10 +114,13 @@ fun SavingsGoalsScreen(
                         Text(
                             text = "Savings Goals",
                             fontFamily = HandwrittenFont,
-                            fontSize = 30.sp,
+                            fontSize = 25.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             color = colors.ink,
                             modifier = Modifier
                                 .weight(1f)
+                                .padding(end = 8.dp)
                                 .penUnderline(colors.accent)
                         )
                         Button(
@@ -126,14 +129,15 @@ fun SavingsGoalsScreen(
                                 editingGoalId = null
                                 showGoalEditor = true
                             },
-                            enabled = !state.isSaving
+                            enabled = !state.isSaving,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Text("New Goal", modifier = Modifier.padding(start = 4.dp))
+                            Text("New Goal", modifier = Modifier.padding(start = 4.dp), maxLines = 1)
                         }
                     }
                 }
@@ -437,7 +441,7 @@ private fun SavingsGoalCard(
             }
         }
 
-        HorizontalDivider(color = colors.rule)
+        HorizontalDivider(color = colors.inkMuted.copy(alpha = 0.25f))
 
         val compactPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
         Row(
