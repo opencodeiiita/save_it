@@ -51,6 +51,8 @@ import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 import kotlinx.coroutines.flow.map
 import com.phi.nance.ui.screens.budget.BudgetViewModel
+import com.phi.nance.ui.screens.savings.SavingsGoalDetailViewModel
+import com.phi.nance.ui.screens.savings.SavingsGoalsViewModel
 
 val appModule = module {
     // DataStore
@@ -103,6 +105,28 @@ val appModule = module {
     viewModel { BoardingViewModel(get(), get()) }
     viewModel {
         BudgetViewModel(
+            get(),
+            get(),
+            get(),
+            get(),
+            get<PreferencesDataStore>().userPreferences.map { it.currency }
+        )
+    }
+    viewModel {
+        SavingsGoalsViewModel(
+            get(),
+            get(),
+            get(),
+            get(),
+            get(),
+            get<PreferencesDataStore>().userPreferences.map { it.currency }
+        )
+    }
+    viewModel { (goalId: Long) ->
+        SavingsGoalDetailViewModel(
+            goalId,
+            get(),
+            get(),
             get(),
             get(),
             get(),
