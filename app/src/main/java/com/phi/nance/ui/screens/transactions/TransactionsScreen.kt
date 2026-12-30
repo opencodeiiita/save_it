@@ -2,6 +2,7 @@ package com.phi.nance.ui.screens.transactions
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,23 +61,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.phi.nance.domain.model.Category
+import com.phi.nance.domain.model.Money
 import com.phi.nance.domain.model.Transaction
 import com.phi.nance.domain.model.totalAmount
+import com.phi.nance.domain.usecase.DailySpendingCell
 import com.phi.nance.domain.usecase.DateRangeFilter
+import com.phi.nance.domain.usecase.HeatmapIntensity
 import com.phi.nance.domain.usecase.TransactionFilter
 import com.phi.nance.domain.usecase.TransactionSortOption
 import com.phi.nance.domain.usecase.TransactionTypeFilter
 import com.phi.nance.ui.components.EmptyTransactionsState
 import com.phi.nance.ui.components.TransactionItem
 import com.phi.nance.ui.components.iconRes
+import com.phi.nance.ui.theme.Ledger
+import com.phi.nance.ui.theme.LedgerTheme
 import com.phi.nance.ui.util.DatePattern
 import com.phi.nance.ui.util.formatDate
 import com.phi.nance.ui.util.formatMoney
@@ -594,15 +604,20 @@ private fun CalendarTab(
         contentPadding = PaddingValues(bottom = 120.dp)
     ) {
         item {
-            MonthCalendar(
-                year = uiState.selectedCalendarYear,
-                month = uiState.selectedCalendarMonth,
-                selectedDay = uiState.selectedDay,
-                daysWithTransactions = daysWithTx,
-                onPrevMonth = viewModel::previousMonth,
-                onNextMonth = viewModel::nextMonth,
-                onDayClick = viewModel::selectDay
-            )
+            LedgerTheme {
+                MonthCalendar(
+                    year = uiState.selectedCalendarYear,
+                    month = uiState.selectedCalendarMonth,
+                    selectedDay = uiState.selectedDay,
+                    daysWithTransactions = daysWithTx,
+                    heatmap = uiState.dailySpendingHeatmap,
+                    maxDailyExpense = uiState.maxDailyExpense,
+                    currency = uiState.currency,
+                    onPrevMonth = viewModel::previousMonth,
+                    onNextMonth = viewModel::nextMonth,
+                    onDayClick = viewModel::selectDay
+                )
+            }
         }
 
         if (uiState.selectedDay != null) {
@@ -654,44 +669,99 @@ private fun CalendarTab(
     }
 }
 
+private fun heatmapFillColor(
+    intensity: HeatmapIntensity,
+    dangerColor: Color,
+    isDark: Boolean
+): Color {
+    if (intensity == HeatmapIntensity.NONE) return Color.Transparent
+    if (isDark) {
+        val darkHeatBase = Color(0xFFE53935)
+        return when (intensity) {
+            HeatmapIntensity.NONE -> Color.Transparent
+            HeatmapIntensity.LOW -> darkHeatBase.copy(alpha = 0.22f)
+            HeatmapIntensity.MEDIUM -> darkHeatBase.copy(alpha = 0.42f)
+            HeatmapIntensity.HIGH -> darkHeatBase.copy(alpha = 0.65f)
+            HeatmapIntensity.MAX -> darkHeatBase.copy(alpha = 0.88f)
+        }
+    }
+    return when (intensity) {
+        HeatmapIntensity.NONE -> Color.Transparent
+        HeatmapIntensity.LOW -> dangerColor.copy(alpha = 0.14f)
+        HeatmapIntensity.MEDIUM -> dangerColor.copy(alpha = 0.28f)
+        HeatmapIntensity.HIGH -> dangerColor.copy(alpha = 0.46f)
+        HeatmapIntensity.MAX -> dangerColor.copy(alpha = 0.68f)
+    }
+}
+
+private fun intensityAccessibilityLabel(intensity: HeatmapIntensity): String = when (intensity) {
+    HeatmapIntensity.NONE -> "no expenses"
+    HeatmapIntensity.LOW -> "low spending"
+    HeatmapIntensity.MEDIUM -> "medium spending"
+    HeatmapIntensity.HIGH -> "high spending"
+    HeatmapIntensity.MAX -> "maximum spending"
+}
+
 @Composable
 private fun MonthCalendar(
     year: Int,
     month: Int,
     selectedDay: Int?,
     daysWithTransactions: Set<Int>,
+    heatmap: Map<Int, DailySpendingCell>,
+    maxDailyExpense: Money,
+    currency: String,
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onDayClick: (Int) -> Unit
 ) {
+    val colors = Ledger.colors
     val cal = Calendar.getInstance().apply {
         set(Calendar.YEAR, year)
         set(Calendar.MONTH, month)
         set(Calendar.DAY_OF_MONTH, 1)
     }
     val monthName = formatDate(cal.timeInMillis, DatePattern.MONTH_YEAR)
+    val shortMonthName = formatDate(cal.timeInMillis, DatePattern.MONTH).take(3)
     val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) - 1
     val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
     val today = Calendar.getInstance()
     val isCurrentMonth = today.get(Calendar.YEAR) == year && today.get(Calendar.MONTH) == month
     val todayDay = today.get(Calendar.DAY_OF_MONTH)
 
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.sheet)
+            .border(1.dp, colors.rule, RoundedCornerShape(16.dp))
+            .padding(12.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onPrevMonth) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Previous month")
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Previous month",
+                    tint = colors.ink
+                )
             }
             Text(
                 monthName,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = colors.ink
             )
             IconButton(onClick = onNextMonth) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, "Next month")
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Next month",
+                    tint = colors.ink
+                )
             }
         }
 
@@ -702,12 +772,12 @@ private fun MonthCalendar(
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.inkMuted
                 )
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
 
         val totalCells = firstDayOfWeek + daysInMonth
         val rows = (totalCells + 6) / 7
@@ -723,48 +793,157 @@ private fun MonthCalendar(
                         val isSelected = day == selectedDay
                         val isToday = isCurrentMonth && day == todayDay
                         val hasTx = day in daysWithTransactions
+                        val cell = heatmap[day]
+                        val intensity = cell?.intensity ?: HeatmapIntensity.NONE
+                        val isDark = colors.sheet.luminance() < 0.5f
+                        val fillColor = heatmapFillColor(intensity, colors.danger, isDark)
+                        val effectiveBg = fillColor.compositeOver(colors.sheet)
+                        val highContrastLightText =
+                            (intensity == HeatmapIntensity.MAX || (isDark && intensity == HeatmapIntensity.HIGH)) &&
+                                effectiveBg.luminance() < 0.45f
+                        val dayTextColor = when {
+                            highContrastLightText -> Color.White
+                            isSelected -> colors.accent
+                            else -> colors.ink
+                        }
+                        val indicatorColor = when {
+                            highContrastLightText -> Color.White
+                            else -> colors.danger
+                        }
+
+                        val description = buildString {
+                            append("$shortMonthName $day")
+                            if (cell != null && cell.total > Money.ZERO) {
+                                append(": ${formatMoney(cell.total.toDouble(), currency)}, ")
+                                append(intensityAccessibilityLabel(intensity))
+                            } else if (hasTx) {
+                                append(": no expenses, has activity")
+                            } else {
+                                append(": no expenses")
+                            }
+                            if (isToday) append(", today")
+                            if (isSelected) append(", selected")
+                        }
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1f)
                                 .padding(2.dp)
-                                .clip(CircleShape)
-                                .background(
+                                .semantics { contentDescription = description }
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(fillColor)
+                                .then(
                                     when {
-                                        isSelected -> MaterialTheme.colorScheme.primary
-                                        isToday -> MaterialTheme.colorScheme.primaryContainer
-                                        else -> Color.Transparent
+                                        isSelected -> Modifier.border(2.dp, colors.accent, RoundedCornerShape(10.dp))
+                                        isToday -> Modifier.border(1.5.dp, colors.ink, RoundedCornerShape(10.dp))
+                                        else -> Modifier
                                     }
                                 )
                                 .clickable { onDayClick(day) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = day.toString(),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = when {
-                                        isSelected -> MaterialTheme.colorScheme.onPrimary
-                                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                                        else -> MaterialTheme.colorScheme.onSurface
-                                    },
-                                    fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal
+                                    color = dayTextColor,
+                                    fontWeight = if (isToday || isSelected || intensity == HeatmapIntensity.MAX) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.Normal
+                                    }
                                 )
-                                if (hasTx) {
+                                // Non-colour cue: subtle width-scaled bar reflects spending intensity level (1..4).
+                                // Preserve a neutral dot on income-only dates without affecting spending intensity.
+                                if (intensity != HeatmapIntensity.NONE) {
+                                    val barWidth = (intensity.level * 5).dp
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = barWidth, height = 2.dp)
+                                            .clip(RoundedCornerShape(1.dp))
+                                            .background(indicatorColor)
+                                    )
+                                } else if (hasTx) {
                                     Box(
                                         modifier = Modifier
                                             .size(4.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                                else MaterialTheme.colorScheme.primary
-                                            )
+                                            .background(colors.inkMuted)
                                     )
                                 }
                             }
                         }
                     }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        HorizontalDivider(color = colors.rule)
+        Spacer(Modifier.height(8.dp))
+
+        HeatmapLegend(
+            maxDailyExpense = maxDailyExpense,
+            currency = currency
+        )
+    }
+}
+
+@Composable
+private fun HeatmapLegend(
+    maxDailyExpense: Money,
+    currency: String
+) {
+    val colors = Ledger.colors
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Daily spending",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.inkMuted
+            )
+            if (maxDailyExpense > Money.ZERO) {
+                Text(
+                    text = "Peak: ${formatMoney(maxDailyExpense.toDouble(), currency)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.inkMuted
+                )
+            }
+        }
+        val isDark = colors.sheet.luminance() < 0.5f
+        val swatchBorderColor = if (isDark) colors.inkMuted.copy(alpha = 0.45f) else colors.rule
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HeatmapIntensity.entries.forEach { level ->
+                val fill = heatmapFillColor(level, colors.danger, isDark)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(fill)
+                            .border(1.dp, swatchBorderColor, RoundedCornerShape(4.dp))
+                    )
+                    Text(
+                        text = level.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.inkMuted
+                    )
                 }
             }
         }

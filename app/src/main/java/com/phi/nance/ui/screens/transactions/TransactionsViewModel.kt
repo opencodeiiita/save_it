@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.phi.nance.data.datastore.PreferencesDataStore
 import com.phi.nance.data.datastore.UserPreferences
 import com.phi.nance.domain.model.Category
+import com.phi.nance.domain.model.Money
 import com.phi.nance.domain.model.Transaction
+import com.phi.nance.domain.usecase.CalculateDailySpendingHeatmapUseCase
+import com.phi.nance.domain.usecase.DailySpendingCell
 import com.phi.nance.domain.usecase.DateRangeFilter
 import com.phi.nance.domain.usecase.DeleteTransactionUseCase
 import com.phi.nance.domain.usecase.FilterTransactionsUseCase
@@ -39,6 +42,8 @@ data class TransactionsUiState(
     val selectedCalendarMonth: Int = Calendar.getInstance().get(Calendar.MONTH),
     val selectedDay: Int? = null,
     val dayTransactions: List<Transaction> = emptyList(),
+    val dailySpendingHeatmap: Map<Int, DailySpendingCell> = emptyMap(),
+    val maxDailyExpense: Money = Money.ZERO,
     val currency: String = "USD"
 )
 
@@ -46,7 +51,8 @@ class TransactionsViewModel(
     private val getTransactions: GetTransactionsUseCase,
     private val deleteTransaction: DeleteTransactionUseCase,
     private val preferencesDataStore: PreferencesDataStore,
-    private val filterTransactions: FilterTransactionsUseCase = FilterTransactionsUseCase()
+    private val filterTransactions: FilterTransactionsUseCase = FilterTransactionsUseCase(),
+    private val calculateDailySpendingHeatmap: CalculateDailySpendingHeatmapUseCase = CalculateDailySpendingHeatmapUseCase()
 ) : ViewModel() {
 
     private val _selectedTab = MutableStateFlow(TransactionsTab.LIST)
@@ -80,6 +86,7 @@ class TransactionsViewModel(
         val maxAmountInput = args[8] as String
 
         val filtered = filterTransactions(allTransactions, filter)
+        val heatmap = calculateDailySpendingHeatmap(year, month, filtered)
 
         val dateFormat = SimpleDateFormat("EEEE, d MMM yyyy", Locale.getDefault())
         val grouped = filtered.groupBy { tx ->
@@ -114,6 +121,8 @@ class TransactionsViewModel(
             selectedCalendarMonth = month,
             selectedDay = day,
             dayTransactions = dayTx,
+            dailySpendingHeatmap = heatmap.cells,
+            maxDailyExpense = heatmap.maxDailyExpense,
             currency = prefs.currency
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TransactionsUiState())
