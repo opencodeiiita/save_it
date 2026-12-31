@@ -28,6 +28,7 @@ Whether you're joining us for the first time or returning from December, we're e
 | iit2025035-cpu | [@save_it](https://github.com/save_it) | Transaction Delete & Undo | If person had make wrong tap which loses the record and affects stats and balance instead we show an undo snackbar for few seconds and keep deleted items in recently deleted section for 30 days in this time period transaction can be restore |
 | Jay katariya | [@winbycode-git) | Home Dashboard more creative | i thing home page is good but there is little bit changes so that it look better than previous like everything are in seaprate catregory and brnach so that dashboard look cleaner |
 | Keerthanadevi Baskaran | [@KeerthanadeviBaskaran](https://github.com/KeerthanadeviBaskaran) | Calendar View | Show all tasks as Check list if the tasks are completed hide it from check list so that other tasks are visible for remainders without allowing users to set the timings. |
+| lakshanadevi | [@lakshanadevi70](https://github.com/lakshanadevi70) | Monthly Budget | Add custom alert thresholds (like 75% and 90% spent) to monthly budgets and category caps, triggering timely notifications so users can curb overspending before hitting their limit.|
 ---
 
 ## 🌟 Previous Contributors
