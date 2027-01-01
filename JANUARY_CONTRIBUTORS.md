@@ -29,6 +29,7 @@ Whether you're joining us for the first time or returning from December, we're e
 | Jay katariya | [@winbycode-git) | Home Dashboard more creative | i thing home page is good but there is little bit changes so that it look better than previous like everything are in seaprate catregory and brnach so that dashboard look cleaner |
 | Keerthanadevi Baskaran | [@KeerthanadeviBaskaran](https://github.com/KeerthanadeviBaskaran) | Calendar View | Show all tasks as Check list if the tasks are completed hide it from check list so that other tasks are visible for remainders without allowing users to set the timings. |
 | lakshanadevi | [@lakshanadevi70](https://github.com/lakshanadevi70) | Monthly Budget | Add custom alert thresholds (like 75% and 90% spent) to monthly budgets and category caps, triggering timely notifications so users can curb overspending before hitting their limit.|
+| Ankush Singh Rawat | [@ankush850](https://github.com/ankush850) | Add Transaction Screen | Delete the dead code: drop the Screen.AddTransaction route entirely and have AddTransactionSheet host the shared form logic — one screen, one source of truth, no drift between two implementations that already disagree on the Date field. |
 ---
 
 ## 🌟 Previous Contributors
