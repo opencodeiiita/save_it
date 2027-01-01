@@ -16,7 +16,18 @@ data class TransactionEntity(
     val timestamp: Long,
     val type: String,
     val recurrence: String = "NONE",
-    val accountId: Long = 0
+    val accountId: Long = 0,
+    /**
+     * Stores the calendar date (epoch millis) through which occurrences have been processed
+     * for this recurring original. Persisting progress here instead of scanning generated rows
+     * ensures deleted occurrences stay deleted and never regenerate.
+     */
+    val lastProcessedDate: Long? = null,
+    /**
+     * Stores the user's chosen schedule date as UTC midnight (same encoding as [lastProcessedDate])
+     * so device timezone changes cannot shift the recurrence anchor. Generated entries keep null.
+     */
+    val recurrenceAnchorDate: Long? = null
 ) {
     fun toDomain() = Transaction(
         id         = id,
@@ -31,16 +42,22 @@ data class TransactionEntity(
     )
 
     companion object {
-        fun fromDomain(t: Transaction) = TransactionEntity(
-            id         = t.id,
-            amount     = t.amount,
-            title      = t.title,
-            category   = t.category,
-            note       = t.note,
-            timestamp  = t.timestamp,
-            type       = t.type.name,
-            recurrence = t.recurrence.name,
-            accountId  = t.accountId
+        fun fromDomain(
+            t: Transaction,
+            lastProcessedDate: Long? = null,
+            recurrenceAnchorDate: Long? = null
+        ) = TransactionEntity(
+            id                   = t.id,
+            amount               = t.amount,
+            title                = t.title,
+            category             = t.category,
+            note                 = t.note,
+            timestamp            = t.timestamp,
+            type                 = t.type.name,
+            recurrence           = t.recurrence.name,
+            accountId            = t.accountId,
+            lastProcessedDate    = lastProcessedDate,
+            recurrenceAnchorDate = recurrenceAnchorDate
         )
     }
 }

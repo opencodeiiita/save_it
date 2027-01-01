@@ -21,6 +21,9 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entity: TransactionEntity): Long
 
+    @Insert
+    suspend fun insertAll(entities: List<TransactionEntity>)
+
     @Update
     suspend fun update(entity: TransactionEntity)
 
@@ -29,4 +32,10 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: Long): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE recurrence IN ('WEEKLY', 'MONTHLY')")
+    suspend fun getRecurringTransactions(): List<TransactionEntity>
+
+    @Query("UPDATE transactions SET lastProcessedDate = :lastProcessedDate WHERE id = :id")
+    suspend fun updateLastProcessedDate(id: Long, lastProcessedDate: Long?)
 }

@@ -23,7 +23,7 @@ import com.phi.nance.data.local.entity.TransactionEntity
         SavingsGoalEntity::class,
         SavingsContributionEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

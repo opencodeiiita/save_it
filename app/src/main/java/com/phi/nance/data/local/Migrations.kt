@@ -58,5 +58,25 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
+/**
+ * 6 → 7: adds nullable `lastProcessedDate` and `recurrenceAnchorDate` to `transactions`.
+ * Both store timezone-independent calendar days encoded as UTC midnight (matching
+ * `CalculateRecurringDatesUseCase.toCalendarDayCutoff`). Existing recurring rows derive their
+ * anchor from `timestamp` in the local timezone at upgrade time, while `lastProcessedDate`
+ * starts at the upgrade date so historical missed occurrences are skipped.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `transactions` ADD COLUMN `lastProcessedDate` INTEGER")
+        connection.execSQL("ALTER TABLE `transactions` ADD COLUMN `recurrenceAnchorDate` INTEGER")
+        connection.execSQL(
+            "UPDATE `transactions` " +
+                "SET `recurrenceAnchorDate` = CAST(strftime('%s', `timestamp` / 1000, 'unixepoch', 'localtime', 'start of day') AS INTEGER) * 1000, " +
+                "`lastProcessedDate` = CAST(strftime('%s', 'now', 'localtime', 'start of day') AS INTEGER) * 1000 " +
+                "WHERE `recurrence` IN ('WEEKLY', 'MONTHLY')"
+        )
+    }
+}
+
 /** Every migration, in order. Used by the app's database builder and by the migration tests. */
-val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_4_5, MIGRATION_5_6)
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
