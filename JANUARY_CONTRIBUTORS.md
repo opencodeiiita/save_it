@@ -30,6 +30,8 @@ Whether you're joining us for the first time or returning from December, we're e
 | Keerthanadevi Baskaran | [@KeerthanadeviBaskaran](https://github.com/KeerthanadeviBaskaran) | Calendar View | Show all tasks as Check list if the tasks are completed hide it from check list so that other tasks are visible for remainders without allowing users to set the timings. |
 | lakshanadevi | [@lakshanadevi70](https://github.com/lakshanadevi70) | Monthly Budget | Add custom alert thresholds (like 75% and 90% spent) to monthly budgets and category caps, triggering timely notifications so users can curb overspending before hitting their limit.|
 | Raghul Jaganathan | [@raghul-2403](https://github.com/raghul-2403) | Savings Goals | In Add Contribution, offer a “Use remaining ₹650” button when a goal is ₹650 short. It would fill the amount and let the user review it before saving, so they can finish the goal without switching screens or accidentally adding too much. |
+| Ankush Singh Rawat | [@ankush850](https://github.com/ankush850) | Add Transaction Screen | Delete the dead code: drop the Screen.AddTransaction route entirely and have AddTransactionSheet host the shared form logic — one screen, one source of truth, no drift between two implementations that already disagree on the Date field. |
+| Abhinav Nair | [@Ohyesabhi28](https://github.com/Ohyesabhi28) | Expense tracking | Agar main friends ka ₹1,000 ka total bill pay karta hoon, jisme mera share sirf ₹250 hai, toh app mein mera actual expense ₹250 hi reflect hona chahiye, na ki poora ₹1,000. |
 ---
 
 ## 🌟 Previous Contributors
