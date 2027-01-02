@@ -103,5 +103,6 @@ class SubmitQuickEntryUseCaseTest {
         override fun getTransactionsByDateRange(start: Long, end: Long) = flowOf(saved.toList())
         override suspend fun deleteTransaction(transaction: Transaction) { saved -= transaction }
         override suspend fun updateTransaction(transaction: Transaction) = Unit
+        override suspend fun processRecurringTransactions() = Unit
     }
 }

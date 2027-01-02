@@ -9,4 +9,5 @@ interface TransactionRepository {
     suspend fun addTransaction(transaction: Transaction): Long
     suspend fun deleteTransaction(transaction: Transaction)
     suspend fun updateTransaction(transaction: Transaction)
+    suspend fun processRecurringTransactions()
 }

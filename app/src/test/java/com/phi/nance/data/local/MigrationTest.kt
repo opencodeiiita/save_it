@@ -20,6 +20,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.Calendar
+import java.util.TimeZone
 
 /**
  * Upgrades a real version 4 database (built from the exported `schemas/.../4.json`) and checks
@@ -77,6 +79,42 @@ class MigrationTest {
     /** Runs the app's migrations up to 6 and checks the result matches Room's version 6 schema. */
     private fun migrateToVersion6(): SQLiteConnection =
         helper.runMigrationsAndValidate(6, ALL_MIGRATIONS.toList())
+
+    /** Creates a version 6 database with existing recurring and non-recurring transactions. */
+    private fun createVersion6Database() {
+        helper.createDatabase(6).use { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, amount, title, category, note, timestamp, type, recurrence, accountId) " +
+                    "VALUES (1, 1200.0, 'Rent', 'bills', 'legacy monthly', 1767225600000, 'EXPENSE', 'MONTHLY', 2)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions (id, amount, title, category, note, timestamp, type, recurrence, accountId) " +
+                    "VALUES (2, 50.0, 'Coffee', 'food', 'one-off', 1767312000000, 'EXPENSE', 'NONE', 2)"
+            )
+            db.execSQL(
+                "INSERT INTO transactions (id, amount, title, category, note, timestamp, type, recurrence, accountId) " +
+                    "VALUES (3, 300.0, 'Gym', 'health', 'legacy weekly', 1767225600000, 'EXPENSE', 'WEEKLY', 2)"
+            )
+            db.execSQL("INSERT INTO accounts (id, name, colorIndex, initialBalance) VALUES (2, 'Wallet', 3, 500.0)")
+            db.execSQL(
+                "INSERT INTO friends (id, name, amountOwed, note, createdAt, settled) " +
+                    "VALUES (3, 'Ravi', 250.0, 'lunch', 1765000000000, 0)"
+            )
+            db.execSQL("INSERT INTO budgets (id, amountMinor, year, month, category) VALUES (4, 500000, 2026, 12, 'food')")
+            db.execSQL(
+                "INSERT INTO savings_goals (id, name, targetAmountMinor, createdAt, targetDate) " +
+                    "VALUES (5, 'Laptop', 5000000, 1765000000000, NULL)"
+            )
+            db.execSQL(
+                "INSERT INTO savings_contributions (id, goalId, amountMinor, timestamp, note) " +
+                    "VALUES (6, 5, 500000, 1765000100000, 'Deposit')"
+            )
+        }
+    }
+
+    /** Runs the app's migrations up to 7 and checks the result matches Room's version 7 schema. */
+    private fun migrateToVersion7(): SQLiteConnection =
+        helper.runMigrationsAndValidate(7, ALL_MIGRATIONS.toList())
 
     @Test
     fun `4 to 5 keeps every existing row exactly as it was`() {
@@ -239,6 +277,160 @@ class MigrationTest {
             assertEquals(1, appDb.savingsGoalDao().observeContributionsForGoal(goalId).first().size)
             appDb.savingsGoalDao().deleteGoalById(goalId)
             assertEquals(0, appDb.savingsGoalDao().observeAllContributions().first().size)
+        } finally {
+            appDb.close()
+        }
+    }
+
+    @Test
+    fun `6 to 7 keeps all existing data and sets lastProcessedDate only on recurring rows`() {
+        createVersion6Database()
+        val calculator = com.phi.nance.domain.usecase.CalculateRecurringDatesUseCase()
+        val beforeCutoff = calculator.toCalendarDayCutoff(System.currentTimeMillis())
+        val expectedLegacyAnchor = calculator.toCalendarDayCutoff(1767225600000L)
+
+        migrateToVersion7().use { db ->
+            val afterCutoff = calculator.toCalendarDayCutoff(System.currentTimeMillis())
+            db.prepare(
+                "SELECT id, amount, title, recurrence, lastProcessedDate, recurrenceAnchorDate " +
+                    "FROM transactions ORDER BY id"
+            ).use { row ->
+                assertTrue(row.step())
+                assertEquals(1L, row.getLong(0))
+                assertEquals(1200.0, row.getDouble(1), 0.0)
+                assertEquals("Rent", row.getText(2))
+                assertEquals("MONTHLY", row.getText(3))
+                assertFalse(row.isNull(4))
+                val monthlyCutoff = row.getLong(4)
+                assertTrue(monthlyCutoff == beforeCutoff || monthlyCutoff == afterCutoff)
+                assertFalse(row.isNull(5))
+                assertEquals(expectedLegacyAnchor, row.getLong(5))
+
+                assertTrue(row.step())
+                assertEquals(2L, row.getLong(0))
+                assertEquals(50.0, row.getDouble(1), 0.0)
+                assertEquals("Coffee", row.getText(2))
+                assertEquals("NONE", row.getText(3))
+                assertTrue(row.isNull(4))
+                assertTrue(row.isNull(5))
+
+                assertTrue(row.step())
+                assertEquals(3L, row.getLong(0))
+                assertEquals(300.0, row.getDouble(1), 0.0)
+                assertEquals("Gym", row.getText(2))
+                assertEquals("WEEKLY", row.getText(3))
+                assertFalse(row.isNull(4))
+                val weeklyCutoff = row.getLong(4)
+                assertTrue(weeklyCutoff == beforeCutoff || weeklyCutoff == afterCutoff)
+                assertFalse(row.isNull(5))
+                assertEquals(expectedLegacyAnchor, row.getLong(5))
+                assertFalse(row.step())
+            }
+            db.prepare("SELECT id, name FROM accounts").use { row ->
+                assertTrue(row.step())
+                assertEquals(2L, row.getLong(0))
+                assertEquals("Wallet", row.getText(1))
+                assertFalse(row.step())
+            }
+            db.prepare("SELECT id, name FROM friends").use { row ->
+                assertTrue(row.step())
+                assertEquals(3L, row.getLong(0))
+                assertEquals("Ravi", row.getText(1))
+                assertFalse(row.step())
+            }
+            db.prepare("SELECT id, category FROM budgets").use { row ->
+                assertTrue(row.step())
+                assertEquals(4L, row.getLong(0))
+                assertEquals("food", row.getText(1))
+                assertFalse(row.step())
+            }
+            db.prepare("SELECT id, name FROM savings_goals").use { row ->
+                assertTrue(row.step())
+                assertEquals(5L, row.getLong(0))
+                assertEquals("Laptop", row.getText(1))
+                assertFalse(row.step())
+            }
+            db.prepare("SELECT id, amountMinor FROM savings_contributions").use { row ->
+                assertTrue(row.step())
+                assertEquals(6L, row.getLong(0))
+                assertEquals(500000L, row.getLong(1))
+                assertFalse(row.step())
+            }
+        }
+    }
+
+    @Test
+    fun `6 to 7 skips historical entries and generates only future occurrences`() = runBlocking {
+        // Use the default timezone to match SQLite's `'localtime'` cutoff in MIGRATION_6_7.
+        val localZone = TimeZone.getDefault()
+        val now = System.currentTimeMillis()
+        val nowCal = Calendar.getInstance(localZone).apply { timeInMillis = now }
+        val oneYearAgo = Calendar.getInstance(localZone).apply {
+            clear()
+            set(nowCal.get(Calendar.YEAR) - 1, nowCal.get(Calendar.MONTH), 1, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        helper.createDatabase(6).use { db ->
+            db.execSQL(
+                "INSERT INTO transactions (id, amount, title, category, note, timestamp, type, recurrence, accountId) " +
+                    "VALUES (1, 1200.0, 'Rent', 'bills', 'legacy', $oneYearAgo, 'EXPENSE', 'MONTHLY', 1)"
+            )
+        }
+
+        val appDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*ALL_MIGRATIONS)
+            .build()
+        try {
+            val migrated = appDb.transactionDao().getById(1)!!
+            val calculator = com.phi.nance.domain.usecase.CalculateRecurringDatesUseCase()
+            assertNotNull(migrated.lastProcessedDate)
+            assertEquals(
+                calculator.toCalendarDayCutoff(oneYearAgo, localZone),
+                migrated.recurrenceAnchorDate
+            )
+
+            var clock = now
+            val repo = com.phi.nance.data.repository.TransactionRepositoryImpl(
+                database = appDb,
+                dao = appDb.transactionDao(),
+                nowProvider = { clock },
+                timeZoneProvider = { localZone }
+            )
+
+            // On upgrade day itself, none of the previous year's monthly occurrences should backfill.
+            repo.processRecurringTransactions()
+            assertEquals(1, appDb.transactionDao().getAllTransactions().first().size)
+
+            // Next month on the 1st generates exactly one future occurrence.
+            val nextMonthFirst = Calendar.getInstance(localZone).apply {
+                clear()
+                set(nowCal.get(Calendar.YEAR), nowCal.get(Calendar.MONTH), 1, 12, 0, 0)
+                add(Calendar.MONTH, 1)
+            }.timeInMillis
+            clock = nextMonthFirst
+            repo.processRecurringTransactions()
+
+            assertEquals(2, appDb.transactionDao().getAllTransactions().first().size)
+        } finally {
+            appDb.close()
+        }
+    }
+
+    @Test
+    fun `4 to 7 upgrades sequentially and preserves legacy rows`() = runBlocking {
+        createVersion4Database()
+
+        val appDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .addMigrations(*ALL_MIGRATIONS)
+            .build()
+
+        try {
+            val tx = appDb.transactionDao().getById(1)
+            assertNotNull(tx)
+            assertEquals("MONTHLY", tx!!.recurrence)
+            assertNotNull(tx.lastProcessedDate)
+            assertEquals(listOf("Wallet"), appDb.accountDao().getAll().first().map { it.name })
         } finally {
             appDb.close()
         }

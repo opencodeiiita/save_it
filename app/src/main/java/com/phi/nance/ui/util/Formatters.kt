@@ -8,6 +8,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 // ── Money ─────────────────────────────────────────────────────────────────────
 
@@ -77,6 +78,39 @@ fun formatDayHeader(
             formatDate(timestamp, DatePattern.WEEKDAY_DAY_MONTH, locale)
         else -> formatDate(timestamp, DatePattern.DAY_MONTH_YEAR, locale)
     }
+}
+
+/**
+ * Converts a local transaction timestamp to the UTC midnight millis expected by
+ * Material 3 `DatePicker`, so the picker highlights the exact local calendar date.
+ */
+fun localTimestampToDatePickerMillis(
+    timestamp: Long,
+    timeZone: TimeZone = TimeZone.getDefault()
+): Long {
+    val local = Calendar.getInstance(timeZone).apply { timeInMillis = timestamp }
+    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH), 0, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+/**
+ * Converts the UTC midnight millis returned by Material 3 `DatePicker` into a local
+ * transaction timestamp at noon so dates never shift back a day in negative UTC offsets
+ * (e.g. Jan 31 UTC midnight becoming Jan 30 in Los Angeles) or hit DST gaps.
+ */
+fun datePickerMillisToLocalTimestamp(
+    utcMillis: Long,
+    timeZone: TimeZone = TimeZone.getDefault()
+): Long {
+    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
+    return Calendar.getInstance(timeZone).apply {
+        clear()
+        set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH), 12, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 }
 
 private fun isSameDay(a: Calendar, b: Calendar) =

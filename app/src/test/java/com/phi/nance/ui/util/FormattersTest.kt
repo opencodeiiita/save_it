@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 class FormattersTest {
 
@@ -72,5 +73,39 @@ class FormattersTest {
     fun `yesterday works across a year boundary`() {
         val now = timestamp(2027, Calendar.JANUARY, 1, 0)
         assertEquals("Yesterday", formatDayHeader(timestamp(2026, Calendar.DECEMBER, 31, 23), now, Locale.US))
+    }
+
+    @Test
+    fun `date picker UTC midnight converts to Jan 31 local time in Los Angeles`() {
+        val utc = TimeZone.getTimeZone("UTC")
+        val losAngeles = TimeZone.getTimeZone("America/Los_Angeles")
+        val pickerJan31Utc = Calendar.getInstance(utc).apply {
+            clear()
+            set(2027, Calendar.JANUARY, 31, 0, 0, 0)
+        }.timeInMillis
+
+        val localTimestamp = datePickerMillisToLocalTimestamp(pickerJan31Utc, losAngeles)
+        val localCal = Calendar.getInstance(losAngeles).apply { timeInMillis = localTimestamp }
+        assertEquals(2027, localCal.get(Calendar.YEAR))
+        assertEquals(Calendar.JANUARY, localCal.get(Calendar.MONTH))
+        assertEquals(31, localCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(12, localCal.get(Calendar.HOUR_OF_DAY))
+    }
+
+    @Test
+    fun `late-night local Jan 31 in Los Angeles maps back to Jan 31 UTC for date picker`() {
+        val utc = TimeZone.getTimeZone("UTC")
+        val losAngeles = TimeZone.getTimeZone("America/Los_Angeles")
+        val lateNightLa = Calendar.getInstance(losAngeles).apply {
+            clear()
+            set(2027, Calendar.JANUARY, 31, 22, 0, 0)
+        }.timeInMillis
+
+        val pickerUtc = localTimestampToDatePickerMillis(lateNightLa, losAngeles)
+        val utcCal = Calendar.getInstance(utc).apply { timeInMillis = pickerUtc }
+        assertEquals(2027, utcCal.get(Calendar.YEAR))
+        assertEquals(Calendar.JANUARY, utcCal.get(Calendar.MONTH))
+        assertEquals(31, utcCal.get(Calendar.DAY_OF_MONTH))
+        assertEquals(0, utcCal.get(Calendar.HOUR_OF_DAY))
     }
 }

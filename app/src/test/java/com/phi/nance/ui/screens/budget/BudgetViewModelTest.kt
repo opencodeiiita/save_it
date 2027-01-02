@@ -284,4 +284,6 @@ private class TestTransactionRepository : TransactionRepository {
             it.id != transaction.id
         }
     }
+
+    override suspend fun processRecurringTransactions() = Unit
 }

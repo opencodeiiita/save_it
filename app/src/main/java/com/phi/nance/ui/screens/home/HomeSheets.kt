@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,6 +32,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,8 +72,10 @@ import com.phi.nance.domain.model.errorOrNull
 import com.phi.nance.ui.components.CategoryChipRow
 import com.phi.nance.ui.theme.CategoryColors
 import com.phi.nance.ui.util.DatePattern
+import com.phi.nance.ui.util.datePickerMillisToLocalTimestamp
 import com.phi.nance.ui.util.formatAmountForInput
 import com.phi.nance.ui.util.formatDate
+import com.phi.nance.ui.util.localTimestampToDatePickerMillis
 
 private val accountEmojis = listOf("💳", "🏦", "💰", "💵", "🏧", "🪙", "💎", "👜", "🎒", "🏠")
 
@@ -306,6 +310,11 @@ internal fun AddTransactionSheet(
                     .clickable { showDatePicker = true }
             )
 
+            Spacer(Modifier.height(4.dp))
+
+            Text("Repeat", style = MaterialTheme.typography.bodyMedium)
+            RecurrenceChipRow(selected = recurrence, onSelect = { recurrence = it })
+
             OutlinedTextField(
                 value         = note,
                 onValueChange = { note = it },
@@ -347,12 +356,16 @@ internal fun AddTransactionSheet(
     }
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = timestamp)
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = localTimestampToDatePickerMillis(timestamp)
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { timestamp = it }
+                    datePickerState.selectedDateMillis?.let {
+                        timestamp = datePickerMillisToLocalTimestamp(it)
+                    }
                     showDatePicker = false
                 }) { Text("OK") }
             },
@@ -477,16 +490,8 @@ internal fun TransactionDetailSheet(
                 }
             }
 
-            Text("Recurrence", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Recurrence.entries.forEach { r ->
-                    FilterChip(
-                        selected = recurrence == r,
-                        onClick  = { recurrence = r },
-                        label    = { Text(r.label) }
-                    )
-                }
-            }
+            Text("Repeat", style = MaterialTheme.typography.labelLarge)
+            RecurrenceChipRow(selected = recurrence, onSelect = { recurrence = it })
 
             OutlinedTextField(
                 value         = formatDate(timestamp, DatePattern.DAY_MONTH_YEAR, LocalLocale.current.platformLocale),
@@ -540,12 +545,16 @@ internal fun TransactionDetailSheet(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = timestamp)
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = localTimestampToDatePickerMillis(timestamp)
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { timestamp = it }
+                    pickerState.selectedDateMillis?.let {
+                        timestamp = datePickerMillisToLocalTimestamp(it)
+                    }
                     showDatePicker = false
                 }) { Text("OK") }
             },
@@ -554,6 +563,34 @@ internal fun TransactionDetailSheet(
             }
         ) {
             DatePicker(state = pickerState)
+        }
+    }
+}
+
+@Composable
+private fun RecurrenceChipRow(
+    selected: Recurrence,
+    onSelect: (Recurrence) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Recurrence.entries.forEach { option ->
+            val isSelected = selected == option
+            FilterChip(
+                selected = isSelected,
+                onClick  = { onSelect(option) },
+                label    = { Text(option.label) },
+                leadingIcon = if (isSelected) {
+                    {
+                        Icon(
+                            imageVector        = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier           = Modifier.size(FilterChipDefaults.IconSize)
+                        )
+                    }
+                } else {
+                    null
+                }
+            )
         }
     }
 }

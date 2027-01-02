@@ -561,4 +561,6 @@ private class FakeTrendsTransactionRepository : TransactionRepository {
     override suspend fun updateTransaction(transaction: Transaction) {
         state.value = state.value.map { if (it.id == transaction.id) transaction else it }
     }
+
+    override suspend fun processRecurringTransactions() = Unit
 }

@@ -16,6 +16,7 @@ import com.phi.nance.domain.usecase.AddBudgetUseCase
 import com.phi.nance.domain.usecase.AddFriendUseCase
 import com.phi.nance.domain.usecase.AddSavingsContributionUseCase
 import com.phi.nance.domain.usecase.AddTransactionUseCase
+import com.phi.nance.domain.usecase.CalculateRecurringDatesUseCase
 import com.phi.nance.domain.usecase.CreateSavingsGoalUseCase
 import com.phi.nance.domain.usecase.DeleteAccountUseCase
 import com.phi.nance.domain.usecase.DeleteBudgetUseCase
@@ -33,6 +34,7 @@ import com.phi.nance.domain.usecase.GetSavingsGoalsUseCase
 import com.phi.nance.domain.usecase.GetSpendingTrendsUseCase
 import com.phi.nance.domain.usecase.GetTransactionsUseCase
 import com.phi.nance.domain.usecase.ParseQuickEntryUseCase
+import com.phi.nance.domain.usecase.ProcessRecurringTransactionsUseCase
 import com.phi.nance.domain.usecase.SettleFriendDebtUseCase
 import com.phi.nance.domain.usecase.SubmitQuickEntryUseCase
 import com.phi.nance.domain.usecase.UpdateBudgetUseCase
@@ -59,7 +61,7 @@ val appModule = module {
     single { PreferencesDataStore(androidContext()) }
 
     // Repositories
-    single<TransactionRepository> { TransactionRepositoryImpl(get()) }
+    single<TransactionRepository> { TransactionRepositoryImpl(get(), get(), get()) }
     single<FriendRepository>      { FriendRepositoryImpl(get()) }
     single<AccountRepository>     { AccountRepositoryImpl(get()) }
     single<BudgetRepository>      { BudgetRepositoryImpl(get()) }
@@ -67,6 +69,8 @@ val appModule = module {
 
     // Use cases
     factory { ParseQuickEntryUseCase() }
+    factory { CalculateRecurringDatesUseCase() }
+    factory { ProcessRecurringTransactionsUseCase(get()) }
     factory { FilterTransactionsUseCase() }
     factory { AddTransactionUseCase(get()) }
     factory { SubmitQuickEntryUseCase(get(), get()) }
